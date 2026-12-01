@@ -50,15 +50,17 @@ export default function DeckGLOverlay({ layers }: { layers: Layer[] }) {
   const mapStyleId = useAppSelector((state) => state.settings.mapStyleId);
   const overlayRef = useRef<MapboxOverlay | null>(null);
   const layersRef = useRef(layers);
+  const lastLayerIdsRef = useRef<string>("");
 
   layersRef.current = layers;
 
-  const ensureOverlay = useCallback(() => {
+  const ensureOverlay = useCallback((forceShadowOrder = false) => {
     const map = mapRef?.getMap();
     if (!isMapAlive(map)) return;
 
     const current = overlayRef.current;
     const needsAttach = !current || !isOverlayAttached(map, current);
+    const layerIdsKey = layersRef.current.map((l) => l.id).join("|");
 
     if (needsAttach) {
       if (current) {
@@ -69,12 +71,16 @@ export default function DeckGLOverlay({ layers }: { layers: Layer[] }) {
         }
       }
       overlayRef.current = attachOverlay(map, layersRef.current);
+      lastLayerIdsRef.current = layerIdsKey;
       ensureShadowLayerBelowOverlay(map, layersRef.current);
       return;
     }
 
     current.setProps({ layers: layersRef.current });
-    ensureShadowLayerBelowOverlay(map, layersRef.current);
+    if (forceShadowOrder || layerIdsKey !== lastLayerIdsRef.current) {
+      lastLayerIdsRef.current = layerIdsKey;
+      ensureShadowLayerBelowOverlay(map, layersRef.current);
+    }
   }, [mapRef]);
 
   useEffect(() => {
@@ -82,6 +88,7 @@ export default function DeckGLOverlay({ layers }: { layers: Layer[] }) {
     if (!isMapAlive(map)) return;
 
     overlayRef.current = attachOverlay(map, layersRef.current);
+    lastLayerIdsRef.current = layersRef.current.map((l) => l.id).join("|");
     ensureShadowLayerBelowOverlay(map, layersRef.current);
 
     const handleResize = () => {
@@ -90,7 +97,7 @@ export default function DeckGLOverlay({ layers }: { layers: Layer[] }) {
 
     const handleStyleReady = () => {
       requestAnimationFrame(() => {
-        ensureOverlay();
+        ensureOverlay(true);
       });
     };
 
@@ -114,6 +121,7 @@ export default function DeckGLOverlay({ layers }: { layers: Layer[] }) {
         }
       }
       overlayRef.current = null;
+      lastLayerIdsRef.current = "";
     };
   }, [mapRef, ensureOverlay]);
 
@@ -125,7 +133,7 @@ export default function DeckGLOverlay({ layers }: { layers: Layer[] }) {
     const map = mapRef?.getMap();
     if (!isMapAlive(map)) return;
 
-    const refresh = () => ensureOverlay();
+    const refresh = () => ensureOverlay(true);
 
     map.once("ase:style-ready", refresh);
     map.once("idle", refresh);

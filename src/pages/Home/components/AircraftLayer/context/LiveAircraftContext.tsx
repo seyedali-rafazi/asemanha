@@ -32,7 +32,7 @@ export { DEFAULT_MIDDLE_EAST_BBOX, DEFAULT_MIDDLE_EAST_MOBILE_BBOX };
 type TrackPoint = [number, number, number];
 type Listener = () => void;
 
-interface LiveAircraftContextValue {
+interface LiveAircraftEngineContextValue {
   getAircraftById: (id: string) => Aircraft | null;
   getTrackPath: (id: string) => TrackPoint[];
   /** High-rate: position/heading animation (~20 Hz). Map should use this. */
@@ -44,11 +44,14 @@ interface LiveAircraftContextValue {
   getSnapshot: () => Aircraft[];
   getMotionVersion: () => number;
   getTelemetryVersion: () => number;
+  refreshFleet: () => Promise<void>;
+  updateViewport: (bbox: BboxParams, zoom?: number) => void;
+}
+
+interface LiveAircraftStatusContextValue {
   wsStatus: WebSocketStatus;
   isCached: boolean;
   lastUpdated: number | null;
-  refreshFleet: () => Promise<void>;
-  updateViewport: (bbox: BboxParams, zoom?: number) => void;
   currentViewport: (BboxParams & { zoom?: number }) | null;
   isLoading: boolean;
   isFetching: boolean;
@@ -59,7 +62,10 @@ interface LiveAircraftProviderProps {
   active?: boolean;
 }
 
-const LiveAircraftContext = createContext<LiveAircraftContextValue | null>(null);
+const LiveAircraftEngineContext =
+  createContext<LiveAircraftEngineContextValue | null>(null);
+const LiveAircraftStatusContext =
+  createContext<LiveAircraftStatusContextValue | null>(null);
 
 /** Degrees of padding around the viewport for simulation (skip far off-screen planes). */
 const SIM_VIEW_BUFFER_DEG = 0.75;
@@ -107,17 +113,132 @@ function writeStoredFleetSnapshot(aircraft: Aircraft[], time: number) {
   }
 }
 
+function wrapLon(lng: number): number {
+  const w = (((lng + 180) % 360) + 360) % 360 - 180;
+  return w === -180 && lng > 0 ? 180 : w;
+}
+
+function getLonSpan(lomin: number, lomax: number): number {
+  if (lomin <= -179.9 && lomax >= 179.9) return 360;
+  return lomin <= lomax ? lomax - lomin : 360 - (lomin - lomax);
+}
+
+function isPointInBbox(
+  lat: number,
+  lon: number,
+  vp: BboxParams | null,
+  latBuffer = 0,
+  lonBuffer = 0
+): boolean {
+  if (!vp) return true;
+  const minLat = (vp.lamin ?? -90) - latBuffer;
+  const maxLat = (vp.lamax ?? 90) + latBuffer;
+  if (lat < minLat || lat > maxLat) return false;
+
+  const rawMinLon = vp.lomin ?? -180;
+  const rawMaxLon = vp.lomax ?? 180;
+  const span = getLonSpan(rawMinLon, rawMaxLon);
+  if (span + lonBuffer * 2 >= 359) return true;
+
+  const minLon = wrapLon(rawMinLon - lonBuffer);
+  const maxLon = wrapLon(rawMaxLon + lonBuffer);
+  const normLon = wrapLon(lon);
+
+  if (minLon <= maxLon) {
+    return normLon >= minLon && normLon <= maxLon;
+  }
+  return normLon >= minLon || normLon <= maxLon;
+}
+
 function isInSimViewport(
   lat: number,
   lon: number,
   vp: BboxParams | null
 ): boolean {
-  if (!vp) return true;
-  const minLat = (vp.lamin ?? -90) - SIM_VIEW_BUFFER_DEG;
-  const maxLat = (vp.lamax ?? 90) + SIM_VIEW_BUFFER_DEG;
-  const minLon = (vp.lomin ?? -180) - SIM_VIEW_BUFFER_DEG;
-  const maxLon = (vp.lomax ?? 180) + SIM_VIEW_BUFFER_DEG;
-  return lat >= minLat && lat <= maxLat && lon >= minLon && lon <= maxLon;
+  return isPointInBbox(lat, lon, vp, SIM_VIEW_BUFFER_DEG, SIM_VIEW_BUFFER_DEG);
+}
+
+function isBboxCoveredBy(inner: BboxParams, outer: BboxParams | null): boolean {
+  if (!outer) return false;
+  const iMinLat = inner.lamin ?? -85;
+  const iMaxLat = inner.lamax ?? 85;
+  const oMinLat = outer.lamin ?? -85;
+  const oMaxLat = outer.lamax ?? 85;
+  if (iMinLat < oMinLat - 1e-6 || iMaxLat > oMaxLat + 1e-6) {
+    return false;
+  }
+
+  const iMinLon = inner.lomin ?? -180;
+  const iMaxLon = inner.lomax ?? 180;
+  const oMinLon = outer.lomin ?? -180;
+  const oMaxLon = outer.lomax ?? 180;
+
+  const outerSpan = getLonSpan(oMinLon, oMaxLon);
+  if (outerSpan >= 359) return true;
+
+  const innerSpan = getLonSpan(iMinLon, iMaxLon);
+  if (innerSpan > outerSpan + 1e-6) return false;
+
+  const relStart = (((iMinLon - oMinLon) % 360) + 360) % 360;
+  return relStart + innerSpan <= outerSpan + 1e-6;
+}
+
+/** Shrink oversized query bounds (e.g. after zooming out to world view then zooming back in). */
+function shouldShrinkQueryViewport(
+  inner: BboxParams,
+  outer: BboxParams | null
+): boolean {
+  if (!outer) return false;
+  const iLatSpan = Math.max(1, (inner.lamax ?? 85) - (inner.lamin ?? -85));
+  const oLatSpan = Math.max(1, (outer.lamax ?? 85) - (outer.lamin ?? -85));
+  const iLonSpan = Math.max(1, getLonSpan(inner.lomin ?? -180, inner.lomax ?? 180));
+  const oLonSpan = Math.max(1, getLonSpan(outer.lomin ?? -180, outer.lomax ?? 180));
+
+  return (
+    (oLatSpan > 40 && oLatSpan > iLatSpan * 3) ||
+    (oLonSpan > 60 && oLonSpan > iLonSpan * 3)
+  );
+}
+
+function areBboxesEqual(a: BboxParams | null, b: BboxParams | null): boolean {
+  if (!a || !b) return false;
+  return (
+    a.lamin === b.lamin &&
+    a.lamax === b.lamax &&
+    a.lomin === b.lomin &&
+    a.lomax === b.lomax
+  );
+}
+
+/** Pad fetch bounds modestly so small pans don't spam refetches without over-fetching. */
+function expandBbox(bbox: BboxParams, padRatio = 0.2): BboxParams {
+  const lamin = bbox.lamin ?? -85;
+  const lamax = bbox.lamax ?? 85;
+  const lomin = bbox.lomin ?? -180;
+  const lomax = bbox.lomax ?? 180;
+
+  const latSpan = Math.max(2, lamax - lamin);
+  const latPad = Math.min(12, latSpan * padRatio);
+
+  const lonSpan = getLonSpan(lomin, lomax);
+  const lonPad = Math.min(18, Math.max(2, lonSpan) * padRatio);
+
+  let nextLomin: number;
+  let nextLomax: number;
+  if (lonSpan + lonPad * 2 >= 355) {
+    nextLomin = -180;
+    nextLomax = 180;
+  } else {
+    nextLomin = Number(wrapLon(lomin - lonPad).toFixed(2));
+    nextLomax = Number(wrapLon(lomax + lonPad).toFixed(2));
+  }
+
+  return {
+    lamin: Number(Math.max(-85, lamin - latPad).toFixed(2)),
+    lamax: Number(Math.min(85, lamax + latPad).toFixed(2)),
+    lomin: nextLomin,
+    lomax: nextLomax,
+  };
 }
 
 export function LiveAircraftProvider({
@@ -141,20 +262,31 @@ export function LiveAircraftProvider({
   const [wsStatus] = useState<WebSocketStatus>("disconnected");
   const [isCached, setIsCached] = useState<boolean>(false);
   const [lastUpdated, setLastUpdated] = useState<number | null>(null);
+  const initialViewport =
+    typeof window !== "undefined" && window.innerWidth < 600
+      ? DEFAULT_MIDDLE_EAST_MOBILE_BBOX
+      : DEFAULT_MIDDLE_EAST_BBOX;
+
   const [currentViewport, setCurrentViewport] = useState<
     (BboxParams & { zoom?: number }) | null
-  >(() => {
-    if (typeof window !== "undefined" && window.innerWidth < 600) {
-      return DEFAULT_MIDDLE_EAST_MOBILE_BBOX;
-    }
-    return DEFAULT_MIDDLE_EAST_BBOX;
-  });
+  >(() => initialViewport);
+  const [queryViewport, setQueryViewport] = useState<BboxParams>(() =>
+    expandBbox(initialViewport)
+  );
 
   const activeRef = useRef(isEffectiveActive);
   activeRef.current = isEffectiveActive;
 
   const currentViewportRef = useRef(currentViewport);
   currentViewportRef.current = currentViewport;
+
+  const queryViewportRef = useRef<BboxParams>(queryViewport);
+  queryViewportRef.current = queryViewport;
+
+  // Tracks the last bounding box that actually resolved from the backend.
+  // Never updated until a non-placeholder, non-error response arrives.
+  const fetchedViewportRef = useRef<BboxParams | null>(null);
+  const isFetchingRef = useRef(false);
 
   const subscribeMotion = useCallback((listener: Listener) => {
     motionListenersRef.current.add(listener);
@@ -194,12 +326,14 @@ export function LiveAircraftProvider({
    */
   const handleIncomingAircraft = useCallback(
     (incoming: Aircraft[] = [], cached: boolean = false, time?: number) => {
-      const nowSec = time || Math.floor(Date.now() / 1000);
+      const localNowSec = Math.floor(Date.now() / 1000);
+      const telemetryTs = time || localNowSec;
       const simMap = simStatesRef.current;
       const routeMap = routesRef.current;
       const fleetMap = fleetMapRef.current;
       const lastSeenMap = lastSeenRef.current;
       const vp = currentViewportRef.current;
+      const fetchedVp = fetchedViewportRef.current;
       const liveList = aircraftRef.current;
       const liveById = new Map(liveList.map((a) => [a.id, a]));
 
@@ -207,7 +341,7 @@ export function LiveAircraftProvider({
       if (!incoming.length) {
         let removed = false;
         for (const [id, seenTime] of [...lastSeenMap.entries()]) {
-          if (nowSec - seenTime <= 120) continue;
+          if (localNowSec - seenTime <= 180) continue;
           fleetMap.delete(id);
           simMap.delete(id);
           routeMap.delete(id);
@@ -222,39 +356,59 @@ export function LiveAircraftProvider({
           notifyFleet();
         }
         setIsCached(cached);
-        setLastUpdated(nowSec);
+        setLastUpdated(telemetryTs);
         return;
       }
 
       const incomingIds = new Set<string>();
+      const added: Aircraft[] = [];
       let membershipChanged = false;
-      let metadataTouched = false;
+      let metadataChanged = false;
+      let positionChanged = false;
 
       for (const item of incoming) {
         if (!item || !item.id) continue;
         incomingIds.add(item.id);
+        const prevRaw = fleetMap.get(item.id);
         fleetMap.set(item.id, item);
-        lastSeenMap.set(item.id, nowSec);
+        lastSeenMap.set(item.id, localNowSec);
 
         if (item.path && item.path.length > 0) {
           routeMap.set(item.id, item.path);
         }
+
+        const hasNewTelemetryPosition =
+          !prevRaw ||
+          prevRaw.lat !== item.lat ||
+          prevRaw.lon !== item.lon ||
+          prevRaw.lastUpdate !== item.lastUpdate;
+        const hasNewTelemetryHeading =
+          !prevRaw ||
+          prevRaw.heading_deg !== item.heading_deg ||
+          prevRaw.lastUpdate !== item.lastUpdate;
 
         let sim = simMap.get(item.id);
         if (!sim) {
           sim = initAircraftSim(item);
           simMap.set(item.id, sim);
         } else {
-          const latDiff = Math.abs(sim.lat - item.lat);
-          const lonDiff = Math.abs(sim.lon - item.lon);
-          if (latDiff > 0.03 || lonDiff > 0.03) {
-            sim.lat = item.lat;
-            sim.lon = item.lon;
+          // Only reconcile simulation against genuinely new telemetry;
+          // ignore re-sent identical cached coordinates (e.g. after panning).
+          if (hasNewTelemetryPosition) {
+            const latDiff = Math.abs(sim.lat - item.lat);
+            const lonDiff = Math.abs(sim.lon - item.lon);
+            if (latDiff > 0.03 || lonDiff > 0.03) {
+              sim.lat = item.lat;
+              sim.lon = item.lon;
+            }
           }
-          const nextHeading = normalizeHeading(item.heading_deg);
-          if (nextHeading !== null) {
-            sim.heading_deg = nextHeading;
-          } else if (!Number.isFinite(sim.heading_deg)) {
+          if (hasNewTelemetryHeading) {
+            const nextHeading = normalizeHeading(item.heading_deg);
+            if (nextHeading !== null) {
+              sim.heading_deg = nextHeading;
+            }
+          }
+          if (!Number.isFinite(sim.heading_deg)) {
             sim.heading_deg = resolveHeadingDeg(
               item,
               sim.lat,
@@ -264,73 +418,86 @@ export function LiveAircraftProvider({
           }
         }
 
+        const resolvedHeading = Number.isFinite(sim.heading_deg)
+          ? sim.heading_deg
+          : resolveHeadingDeg(item, sim.lat, sim.lon, sim.segmentIndex);
+
         const existing = liveById.get(item.id);
         if (existing) {
-          // Update fields in place — keep the same object identity for Deck.gl.
-          existing.callsign = item.callsign;
-          existing.airline = item.airline;
-          existing.aircraftType = item.aircraftType;
-          existing.aircraft_icao = item.aircraft_icao;
-          existing.category = item.category;
-          existing.model = item.model;
-          existing.manufacturer = item.manufacturer;
-          existing.altitude_ft = item.altitude_ft;
-          existing.speed_kts = item.speed_kts;
-          existing.origin_city = item.origin_city;
-          existing.destination_city = item.destination_city;
-          existing.path = item.path;
-          existing.lastUpdate = item.lastUpdate;
-          existing.lat = sim.lat;
-          existing.lon = sim.lon;
-          existing.heading_deg = Number.isFinite(sim.heading_deg)
-            ? sim.heading_deg
-            : resolveHeadingDeg(item, sim.lat, sim.lon, sim.segmentIndex);
-          metadataTouched = true;
+          const fieldsChanged =
+            existing.callsign !== item.callsign ||
+            existing.airline !== item.airline ||
+            existing.aircraftType !== item.aircraftType ||
+            existing.aircraft_icao !== item.aircraft_icao ||
+            existing.category !== item.category ||
+            existing.model !== item.model ||
+            existing.manufacturer !== item.manufacturer ||
+            existing.altitude_ft !== item.altitude_ft ||
+            existing.speed_kts !== item.speed_kts ||
+            existing.origin_city !== item.origin_city ||
+            existing.destination_city !== item.destination_city ||
+            existing.lastUpdate !== item.lastUpdate;
+
+          const poseChanged =
+            existing.lat !== sim.lat ||
+            existing.lon !== sim.lon ||
+            existing.heading_deg !== resolvedHeading;
+
+          if (fieldsChanged) {
+            // Update fields in place — keep the same object identity for Deck.gl.
+            existing.callsign = item.callsign;
+            existing.airline = item.airline;
+            existing.aircraftType = item.aircraftType;
+            existing.aircraft_icao = item.aircraft_icao;
+            existing.category = item.category;
+            existing.model = item.model;
+            existing.manufacturer = item.manufacturer;
+            existing.altitude_ft = item.altitude_ft;
+            existing.speed_kts = item.speed_kts;
+            existing.origin_city = item.origin_city;
+            existing.destination_city = item.destination_city;
+            existing.path = item.path;
+            existing.lastUpdate = item.lastUpdate;
+            metadataChanged = true;
+          }
+
+          if (poseChanged) {
+            existing.lat = sim.lat;
+            existing.lon = sim.lon;
+            existing.heading_deg = resolvedHeading;
+            positionChanged = true;
+          }
         } else {
           const live: Aircraft = {
             ...item,
             lat: sim.lat,
             lon: sim.lon,
-            heading_deg: Number.isFinite(sim.heading_deg)
-              ? sim.heading_deg
-              : resolveHeadingDeg(item, sim.lat, sim.lon, sim.segmentIndex),
+            heading_deg: resolvedHeading,
           };
-          liveList.push(live);
+          added.push(live);
           liveById.set(item.id, live);
           membershipChanged = true;
         }
       }
 
-      // Soft prune: stale, or outside view and missing from this non-empty batch for a while.
+      // Soft prune: stale, or outside both current & fetched view and missing for a while.
       const toRemove: string[] = [];
       for (const [id, seenTime] of lastSeenMap.entries()) {
+        if (incomingIds.has(id)) continue;
         const item = fleetMap.get(id);
-        const age = nowSec - seenTime;
-        const isStale = age > 120;
+        const age = localNowSec - seenTime;
+        const isStale = age > 180;
 
-        let isOutOfView = false;
-        if (vp && item) {
-          const latBuffer = 1.0;
-          const lonBuffer = 1.5;
-          const minLat = (vp.lamin ?? -90) - latBuffer;
-          const maxLat = (vp.lamax ?? 90) + latBuffer;
-          const minLon = (vp.lomin ?? -180) - lonBuffer;
-          const maxLon = (vp.lomax ?? 180) + lonBuffer;
-          if (
-            item.lat < minLat ||
-            item.lat > maxLat ||
-            item.lon < minLon ||
-            item.lon > maxLon
-          ) {
-            isOutOfView = true;
-          }
-        }
+        const isOutOfCurrentView =
+          vp && item ? !isPointInBbox(item.lat, item.lon, vp, 1.0, 1.5) : false;
+        const isOutOfFetchedView =
+          fetchedVp && item ? !isPointInBbox(item.lat, item.lon, fetchedVp, 0.5, 0.5) : true;
 
         // Grace period so a partial/new-bbox response does not wipe the fleet.
-        const missingLongEnough = age > 45;
+        const missingLongEnough = age > 60;
         if (
           isStale ||
-          (isOutOfView && !incomingIds.has(id) && missingLongEnough)
+          (isOutOfCurrentView && isOutOfFetchedView && missingLongEnough)
         ) {
           toRemove.push(id);
         }
@@ -344,33 +511,43 @@ export function LiveAircraftProvider({
           lastSeenMap.delete(id);
           liveById.delete(id);
         }
-        aircraftRef.current = liveList.filter((a) => liveById.has(a.id));
+        const retained = liveList.filter((a) => liveById.has(a.id));
+        aircraftRef.current = added.length > 0 ? [...retained, ...added] : retained;
         membershipChanged = true;
-      } else if (membershipChanged) {
-        // New planes were pushed onto the same array — expose a new ref for subscribers.
-        aircraftRef.current = liveList.slice();
+      } else if (added.length > 0) {
+        // Expose a fresh array reference without mutating the previous snapshot in place.
+        aircraftRef.current = [...liveList, ...added];
       }
 
-      motionVersionRef.current += 1;
       setIsCached(cached);
-      setLastUpdated(nowSec);
-      notifyMotion();
-      if (membershipChanged || metadataTouched) {
-        // Fleet hook compares snapshot by reference; ensure it changes.
+      setLastUpdated(telemetryTs);
+
+      if (membershipChanged || metadataChanged) {
+        // Fleet hook compares snapshot by reference; ensure it changes only when needed.
         if (aircraftRef.current === liveList) {
           aircraftRef.current = liveList.slice();
         }
         telemetryVersionRef.current += 1;
         notifyFleet();
       }
+
+      if (membershipChanged || positionChanged || metadataChanged) {
+        motionVersionRef.current += 1;
+        notifyMotion();
+      }
     },
     [notifyMotion, notifyFleet]
   );
 
-  const aircraftQuery = useAircraftListQuery(currentViewport ?? undefined, {
+  const aircraftQuery = useAircraftListQuery(queryViewport, {
     enabled: isEffectiveActive,
+    staleTime: 10000,
     refetchInterval: 10000,
   });
+
+  const refetchRef = useRef(aircraftQuery.refetch);
+  refetchRef.current = aircraftQuery.refetch;
+  isFetchingRef.current = aircraftQuery.isFetching;
 
   // Hydrate immediately from the last known snapshot so the map is populated
   // even if the backend is waking from cold start or the initial fetch is slow.
@@ -384,34 +561,72 @@ export function LiveAircraftProvider({
     }
   }, [handleIncomingAircraft]);
 
-  // Sync React Query updates into live fleet (skip placeholder/previous bbox data).
+  // Sync React Query updates into live fleet (skip placeholder/previous bbox data & errors).
   useEffect(() => {
-    if (!aircraftQuery.data || aircraftQuery.isPlaceholderData) return;
+    if (
+      !aircraftQuery.data ||
+      aircraftQuery.isPlaceholderData ||
+      aircraftQuery.isError
+    ) {
+      return;
+    }
     const incoming = aircraftQuery.data.aircraft || [];
     const ts = aircraftQuery.data.time || Math.floor(Date.now() / 1000);
+    // Mark this queryViewport as actually fetched before pruning/merging.
+    fetchedViewportRef.current = queryViewport;
     handleIncomingAircraft(incoming, aircraftQuery.data.cached, ts);
     if (incoming.length > 0) {
       writeStoredFleetSnapshot(incoming, ts);
     }
   }, [
     aircraftQuery.data,
+    aircraftQuery.dataUpdatedAt,
     aircraftQuery.isPlaceholderData,
+    aircraftQuery.isError,
+    queryViewport,
     handleIncomingAircraft,
   ]);
 
   const updateViewport = useCallback((bbox: BboxParams, zoom?: number) => {
     const nextViewport = { ...bbox, zoom };
-    setCurrentViewport(nextViewport);
     currentViewportRef.current = nextViewport;
+    setCurrentViewport(nextViewport);
+
+    const fetchedCovered = isBboxCoveredBy(bbox, fetchedViewportRef.current);
+    const queryCovered = isBboxCoveredBy(bbox, queryViewportRef.current);
+    const shouldShrink = shouldShrinkQueryViewport(bbox, queryViewportRef.current);
+
+    // Fetch whenever:
+    // 1. The map moved outside the currently requested padded bbox, OR
+    // 2. The user zoomed in significantly from a huge/global bbox (shrink poll payload), OR
+    // 3. The map isn't covered by any successfully-fetched bbox yet and nothing is in flight.
+    if (!queryCovered || shouldShrink) {
+      const expanded = expandBbox(bbox);
+      if (!areBboxesEqual(expanded, queryViewportRef.current)) {
+        queryViewportRef.current = expanded;
+        setQueryViewport(expanded);
+      } else if (!fetchedCovered && !isFetchingRef.current) {
+        void refetchRef.current();
+      }
+    } else if (!fetchedCovered && !isFetchingRef.current) {
+      // Previous request for this region failed or was aborted — retry for the new viewport.
+      const expanded = expandBbox(bbox);
+      if (!areBboxesEqual(expanded, queryViewportRef.current)) {
+        queryViewportRef.current = expanded;
+        setQueryViewport(expanded);
+      } else {
+        void refetchRef.current();
+      }
+    }
   }, []);
 
   const refreshFleet = useCallback(async () => {
     try {
-      await aircraftQuery.refetch();
+      await refetchRef.current();
     } catch (err) {
       console.warn("[LiveAircraft] Failed to refresh fleet with React Query:", err);
     }
-  }, [aircraftQuery]);
+  }, []);
 
   // Smooth interpolation — sim + publish at 20 Hz (not every rAF)
   useEffect(() => {
@@ -494,7 +709,7 @@ export function LiveAircraftProvider({
     return buildTrackPath(merged, sim);
   }, []);
 
-  const value = useMemo(
+  const engineValue = useMemo<LiveAircraftEngineContextValue>(
     () => ({
       getAircraftById,
       getTrackPath,
@@ -504,14 +719,8 @@ export function LiveAircraftProvider({
       getSnapshot,
       getMotionVersion,
       getTelemetryVersion,
-      wsStatus,
-      isCached,
-      lastUpdated,
       refreshFleet,
       updateViewport,
-      currentViewport,
-      isLoading: aircraftQuery.isLoading,
-      isFetching: aircraftQuery.isFetching,
     }),
     [
       getAircraftById,
@@ -522,11 +731,24 @@ export function LiveAircraftProvider({
       getSnapshot,
       getMotionVersion,
       getTelemetryVersion,
+      refreshFleet,
+      updateViewport,
+    ]
+  );
+
+  const statusValue = useMemo<LiveAircraftStatusContextValue>(
+    () => ({
       wsStatus,
       isCached,
       lastUpdated,
-      refreshFleet,
-      updateViewport,
+      currentViewport,
+      isLoading: aircraftQuery.isLoading,
+      isFetching: aircraftQuery.isFetching,
+    }),
+    [
+      wsStatus,
+      isCached,
+      lastUpdated,
       currentViewport,
       aircraftQuery.isLoading,
       aircraftQuery.isFetching,
@@ -534,15 +756,17 @@ export function LiveAircraftProvider({
   );
 
   return (
-    <LiveAircraftContext.Provider value={value}>
-      {children}
-    </LiveAircraftContext.Provider>
+    <LiveAircraftEngineContext.Provider value={engineValue}>
+      <LiveAircraftStatusContext.Provider value={statusValue}>
+        {children}
+      </LiveAircraftStatusContext.Provider>
+    </LiveAircraftEngineContext.Provider>
   );
 }
 
 /** High-rate positions for the map (animation). Prefer motionVersion + getSnapshot. */
 export function useLiveAircraftSnapshot(): Aircraft[] {
-  const context = useContext(LiveAircraftContext);
+  const context = useContext(LiveAircraftEngineContext);
   if (!context) {
     throw new Error(
       "useLiveAircraftSnapshot must be used within LiveAircraftProvider"
@@ -559,7 +783,7 @@ export function useLiveAircraftSnapshot(): Aircraft[] {
 
 /** Low-rate fleet membership for lists/panels (not every animation tick). */
 export function useLiveAircraftFleetSnapshot(): Aircraft[] {
-  const context = useContext(LiveAircraftContext);
+  const context = useContext(LiveAircraftEngineContext);
   if (!context) {
     throw new Error(
       "useLiveAircraftFleetSnapshot must be used within LiveAircraftProvider"
@@ -573,7 +797,7 @@ export function useLiveAircraftFleetSnapshot(): Aircraft[] {
 }
 
 export function useLiveAircraftMotionVersion(): number {
-  const context = useContext(LiveAircraftContext);
+  const context = useContext(LiveAircraftEngineContext);
   if (!context) {
     throw new Error(
       "useLiveAircraftMotionVersion must be used within LiveAircraftProvider"
@@ -587,7 +811,7 @@ export function useLiveAircraftMotionVersion(): number {
 }
 
 export function useLiveAircraftTelemetryVersion(): number {
-  const context = useContext(LiveAircraftContext);
+  const context = useContext(LiveAircraftEngineContext);
   if (!context) {
     throw new Error(
       "useLiveAircraftTelemetryVersion must be used within LiveAircraftProvider"
@@ -601,10 +825,20 @@ export function useLiveAircraftTelemetryVersion(): number {
 }
 
 export function useLiveAircraftEngine() {
-  const context = useContext(LiveAircraftContext);
+  const context = useContext(LiveAircraftEngineContext);
   if (!context) {
     throw new Error(
       "useLiveAircraftEngine must be used within LiveAircraftProvider"
+    );
+  }
+  return context;
+}
+
+export function useLiveAircraftStatus() {
+  const context = useContext(LiveAircraftStatusContext);
+  if (!context) {
+    throw new Error(
+      "useLiveAircraftStatus must be used within LiveAircraftProvider"
     );
   }
   return context;

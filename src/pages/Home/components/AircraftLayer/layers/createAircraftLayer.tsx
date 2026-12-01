@@ -51,7 +51,11 @@ export function createAircraftIconLayer(
     telemetryVersion = 0,
   } = options;
 
-  const positionTriggers = { getPosition: motionVersion, getAngle: motionVersion };
+  const iconTriggers = {
+    getPosition: motionVersion,
+    getAngle: motionVersion,
+    getIcon: telemetryVersion,
+  };
 
   const layers: Layer[] = [
     new IconLayer({
@@ -66,7 +70,8 @@ export function createAircraftIconLayer(
           aircraft_icao: d.aircraft_icao,
           category: d.category,
         }),
-      getPosition: (d) => [d.lon, d.lat, d.altitude_ft],
+      // Keep icons on the flat ground plane (z = 0) to prevent 3D perspective parallax while panning.
+      getPosition: (d) => [d.lon, d.lat, 0],
       sizeUnits: "pixels",
       getSize: iconSize,
       // Deck.gl angles are counter-clockwise from up; heading is clockwise from north.
@@ -77,7 +82,7 @@ export function createAircraftIconLayer(
       billboard: false,
       autoHighlight: true,
       highlightColor: [239, 68, 68, 220],
-      updateTriggers: positionTriggers,
+      updateTriggers: iconTriggers,
       onHover: (info) => {
         if (onAircraftHover) {
           onAircraftHover((info.object as Aircraft) ?? null);
@@ -101,7 +106,7 @@ export function createAircraftIconLayer(
         id: "aircraft-altitude-layer",
         data,
         pickable: false,
-        getPosition: (d) => [d.lon, d.lat, d.altitude_ft ?? 0],
+        getPosition: (d) => [d.lon, d.lat, 0],
         getText: (d) => formatAltitude(d.altitude_ft),
         getSize: 12,
         sizeUnits: "pixels",

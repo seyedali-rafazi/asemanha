@@ -280,14 +280,14 @@ export function formatHeading(heading: number): number {
   return Math.round(heading) % 360;
 }
 
-/** Build track polyline in [lon, lat, altitude_ft] order, ending at the aircraft. */
+/** Build track polyline in [lon, lat, 0] order on the flat map plane, ending at the aircraft. */
 export function buildTrackPath(
   aircraft: Aircraft,
   sim?: AircraftSimState
 ): [number, number, number][] {
   const route = aircraft.path;
   if (route.length === 0) {
-    return [[aircraft.lon, aircraft.lat, aircraft.altitude_ft]];
+    return [[aircraft.lon, aircraft.lat, 0]];
   }
 
   const position = sim ?? {
@@ -306,16 +306,5 @@ export function buildTrackPath(
 
   horizontal.push([position.lon, position.lat]);
 
-  if (horizontal.length === 1) {
-    return [[horizontal[0][0], horizontal[0][1], aircraft.altitude_ft]];
-  }
-
-  const lastIndex = horizontal.length - 1;
-  return horizontal.map((point, index) => {
-    const altitude =
-      index === lastIndex
-        ? aircraft.altitude_ft
-        : Math.round((index / lastIndex) * aircraft.altitude_ft);
-    return [point[0], point[1], altitude];
-  });
+  return horizontal.map((point) => [point[0], point[1], 0]);
 }

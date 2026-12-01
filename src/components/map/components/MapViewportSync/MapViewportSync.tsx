@@ -43,26 +43,29 @@ export default function MapViewportSync() {
         const west = bounds.getWest();
         const east = bounds.getEast();
 
+        // Skip degenerate zero-area bounds emitted before the container has layout.
+        if (Math.abs(north - south) < 1e-4 && Math.abs(east - west) < 1e-4) {
+          return;
+        }
+
         const lamin = Number(Math.max(-85, Math.min(85, Math.min(south, north))).toFixed(4));
         const lamax = Number(Math.max(-85, Math.min(85, Math.max(south, north))).toFixed(4));
 
         let lomin: number;
         let lomax: number;
 
-        if (east - west >= 360) {
+        if (east - west >= 355) {
           lomin = -180;
           lomax = 180;
         } else {
-          // Wrap longitudes correctly into standard [-180, 180] range
+          // Wrap longitudes into [-180, 180] while preserving west -> east order so
+          // antimeridian-crossing viewports (lomin > lomax) query the visible hemisphere.
           const wrapLng = (lng: number) => {
             const w = ((lng + 180) % 360 + 360) % 360 - 180;
             return w === -180 && lng > 0 ? 180 : w;
           };
-          const normWest = wrapLng(west);
-          const normEast = wrapLng(east);
-
-          lomin = Number(Math.min(normWest, normEast).toFixed(4));
-          lomax = Number(Math.max(normWest, normEast).toFixed(4));
+          lomin = Number(wrapLng(west).toFixed(4));
+          lomax = Number(wrapLng(east).toFixed(4));
         }
 
         const bbox: BboxParams = {
@@ -118,6 +121,7 @@ export default function MapViewportSync() {
 
     return () => {
       cancelTimer();
+      map.off("load", emitViewport);
       map.off("movestart", onMotion);
       map.off("move", onMotion);
       map.off("zoomstart", onMotion);
