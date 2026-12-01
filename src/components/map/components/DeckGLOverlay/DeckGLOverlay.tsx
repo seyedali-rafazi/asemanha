@@ -21,6 +21,30 @@ function attachOverlay(map: MapLibreMap, layers: Layer[]) {
   return overlay;
 }
 
+/**
+ * Keep the base-map dimming layer strictly below Deck.gl and drawing overlays
+ * so aircraft icons and tracks remain at full brightness.
+ */
+function ensureShadowLayerBelowOverlay(map: MapLibreMap, layers: Layer[]) {
+  if (!map.getLayer("dark-shadow-layer")) return;
+  const styleLayers = map.getStyle()?.layers;
+  if (!styleLayers) return;
+
+  const deckIds = new Set(layers.map((l) => l.id));
+  const shadowIdx = styleLayers.findIndex((l) => l.id === "dark-shadow-layer");
+  const firstOverlayIdx = styleLayers.findIndex(
+    (l) => deckIds.has(l.id) || l.id.startsWith("custom-") || l.id.startsWith("ruler-")
+  );
+
+  if (shadowIdx !== -1 && firstOverlayIdx !== -1 && shadowIdx > firstOverlayIdx) {
+    try {
+      map.moveLayer("dark-shadow-layer", styleLayers[firstOverlayIdx].id);
+    } catch {
+      // Ignore if style is mid-transition.
+    }
+  }
+}
+
 export default function DeckGLOverlay({ layers }: { layers: Layer[] }) {
   const { current: mapRef } = useMap();
   const mapStyleId = useAppSelector((state) => state.settings.mapStyleId);
@@ -45,10 +69,12 @@ export default function DeckGLOverlay({ layers }: { layers: Layer[] }) {
         }
       }
       overlayRef.current = attachOverlay(map, layersRef.current);
+      ensureShadowLayerBelowOverlay(map, layersRef.current);
       return;
     }
 
     current.setProps({ layers: layersRef.current });
+    ensureShadowLayerBelowOverlay(map, layersRef.current);
   }, [mapRef]);
 
   useEffect(() => {
@@ -56,6 +82,7 @@ export default function DeckGLOverlay({ layers }: { layers: Layer[] }) {
     if (!isMapAlive(map)) return;
 
     overlayRef.current = attachOverlay(map, layersRef.current);
+    ensureShadowLayerBelowOverlay(map, layersRef.current);
 
     const handleResize = () => {
       overlayRef.current?.setProps({ layers: layersRef.current });
@@ -67,12 +94,18 @@ export default function DeckGLOverlay({ layers }: { layers: Layer[] }) {
       });
     };
 
+    const handleStyleData = () => {
+      ensureShadowLayerBelowOverlay(map, layersRef.current);
+    };
+
     map.on("resize", handleResize);
     map.on("ase:style-ready", handleStyleReady);
+    map.on("styledata", handleStyleData);
 
     return () => {
       map.off("resize", handleResize);
       map.off("ase:style-ready", handleStyleReady);
+      map.off("styledata", handleStyleData);
       if (overlayRef.current && isMapAlive(map)) {
         try {
           map.removeControl(overlayRef.current);

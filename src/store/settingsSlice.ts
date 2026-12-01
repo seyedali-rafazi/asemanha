@@ -9,7 +9,7 @@ export interface SettingsState {
 
 const initialState: SettingsState = {
   mapStyleId: "balad",
-  airplaneSize: 30,
+  airplaneSize: 32,
   showAirplaneAltitude: false,
 };
 

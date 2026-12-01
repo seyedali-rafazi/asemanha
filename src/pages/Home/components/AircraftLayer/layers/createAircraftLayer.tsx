@@ -76,7 +76,7 @@ export function createAircraftIconLayer(
       },
       billboard: false,
       autoHighlight: true,
-      highlightColor: [242, 201, 76, 200],
+      highlightColor: [239, 68, 68, 220],
       updateTriggers: positionTriggers,
       onHover: (info) => {
         if (onAircraftHover) {

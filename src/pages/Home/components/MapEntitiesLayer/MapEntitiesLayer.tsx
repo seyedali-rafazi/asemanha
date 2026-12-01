@@ -79,21 +79,21 @@ const MapEntitiesLayer = ({ active = true }: MapEntitiesLayerProps) => {
     if (!active) return [];
     const result = [];
 
-    if (visibleAirports.length > 0) {
-      result.push(
-        createAirportLayer(visibleAirports, {
-          onAirportClick: handleAirportClick,
-          onAirportHover: handleHover,
-          pickable,
-        })
-      );
-    }
-
     if (visibleAntennas.length > 0) {
       result.push(
         createAntennaLayer(visibleAntennas, {
           onAntennaClick: handleAntennaClick,
           onAntennaHover: handleHover,
+          pickable,
+        })
+      );
+    }
+
+    if (visibleAirports.length > 0) {
+      result.push(
+        ...createAirportLayer(visibleAirports, {
+          onAirportClick: handleAirportClick,
+          onAirportHover: handleHover,
           pickable,
         })
       );

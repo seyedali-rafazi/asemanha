@@ -14,9 +14,10 @@ const root = path.resolve(__dirname, "..");
 const sourceDir = path.join(root, "public/aircraft/icons/source");
 const outDir = path.join(root, "public/aircraft");
 const tileSize = 128;
-const padding = 2;
-const fillColor = "#F2C94C";
-const strokeColor = "#1F2937";
+const padding = 4;
+const fillColor = "#FFD400";
+const strokeColor = "#111827";
+const desiredTileStrokePx = 5.5;
 
 /** Category fallback icons used when ICAO type is unknown. */
 const CATEGORY_ALIASES = {
@@ -38,52 +39,106 @@ function sanitizeId(filename) {
     .replace(/[^A-Za-z0-9_-]/g, "");
 }
 
-/**
- * Adapt AircraftShapesSVG outlines into filled map silhouettes.
- * Keeps original path geometry; only restyles for map readability.
- */
-function prepareSvg(raw) {
-  let svg = raw
+function stripNonSilhouette(raw) {
+  return raw
     // Drop Inkscape UI chrome that confuses some rasterizers
     .replace(/<sodipodi:namedview[\s\S]*?<\/sodipodi:namedview>/g, "")
     .replace(/<metadata[\s\S]*?<\/metadata>/g, "")
-    // Hide detail/accent layers — silhouette only
+    // Hide detail/accent/reference/background layers — silhouette only
     .replace(
-      /inkscape:label="Accent"[^>]*>/g,
-      'inkscape:label="Accent" style="display:none">'
-    )
-    .replace(
-      /inkscape:label="Reference"[^>]*>/g,
-      'inkscape:label="Reference" style="display:none">'
+      /<g\b[^>]*\binkscape:label="(?:Accent|Reference|Background Image|Schrift)"[^>]*>/gi,
+      (tag) => {
+        const selfClosing = tag.endsWith("/>");
+        const inner = tag
+          .slice(2, selfClosing ? -2 : -1)
+          .replace(/\s+style="[^"]*"/gi, "");
+        return `<g${inner} style="display:none"${selfClosing ? "/>" : ">"}`;
+      }
     );
+}
 
-  // Fill closed silhouette paths (assets ship as stroke-only outlines)
-  svg = svg.replace(/style="([^"]*)"/g, (_match, style) => {
+/**
+ * Center each aircraft on its artwork bounding box and gently compress the
+ * size range so small planes remain legible while widebodies stay larger.
+ */
+function computeNormalizedFrame(svgNoAccent) {
+  const probe = new Resvg(svgNoAccent);
+  const bbox = probe.innerBBox();
+  if (!bbox || bbox.width <= 0 || bbox.height <= 0) {
+    return { viewBox: "0 0 80 80", strokeWidthSvg: 1.5 };
+  }
+
+  const origVbMatch = svgNoAccent.match(/viewBox="([^"]+)"/i);
+  let refSize = 80;
+  if (origVbMatch) {
+    const parts = origVbMatch[1].trim().split(/[\s,]+/).map(Number);
+    if (parts.length === 4 && Number.isFinite(parts[2]) && Number.isFinite(parts[3])) {
+      refSize = Math.max(parts[2], parts[3]) || 80;
+    }
+  }
+
+  const maxDim = Math.max(bbox.width, bbox.height);
+  const rawFraction = Math.min(1, maxDim / refSize);
+  const t = Math.max(0, Math.min(1, (rawFraction - 0.12) / 0.88));
+  const targetFraction = 0.62 + 0.28 * Math.pow(t, 0.75);
+  const boxSize = maxDim / targetFraction;
+  const cx = bbox.x + bbox.width / 2;
+  const cy = bbox.y + bbox.height / 2;
+
+  return {
+    viewBox: `${cx - boxSize / 2} ${cy - boxSize / 2} ${boxSize} ${boxSize}`,
+    strokeWidthSvg: (desiredTileStrokePx / tileSize) * boxSize,
+  };
+}
+
+/**
+ * Adapt AircraftShapesSVG outlines into high-contrast filled map silhouettes.
+ * Keeps original path geometry; restyles and normalizes framing for map readability.
+ */
+function prepareSvg(raw) {
+  const base = stripNonSilhouette(raw);
+  const { viewBox, strokeWidthSvg } = computeNormalizedFrame(base);
+  const sw = strokeWidthSvg.toFixed(4);
+
+  // Fill closed silhouette paths with a crisp outer dark border
+  let svg = base.replace(/style="([^"]*)"/g, (_match, style) => {
     let next = style
       .replace(/fill\s*:\s*none/gi, `fill:${fillColor}`)
-      .replace(/stroke\s*:\s*#[0-9a-fA-F]{3,8}/gi, `stroke:${strokeColor}`);
+      .replace(/stroke\s*:\s*#[0-9a-fA-F]{3,8}/gi, `stroke:${strokeColor}`)
+      .replace(/opacity\s*:\s*[^;]+/gi, "opacity:1");
 
     if (!/fill\s*:/i.test(next)) {
       next = `fill:${fillColor};${next}`;
     }
     if (!/stroke-width\s*:/i.test(next)) {
-      next = `${next};stroke-width:0.35`;
+      next = `${next};stroke-width:${sw}`;
     } else {
-      next = next.replace(/stroke-width\s*:\s*[^;]+/gi, "stroke-width:0.35");
+      next = next.replace(/stroke-width\s*:\s*[^;]+/gi, `stroke-width:${sw}`);
+    }
+    if (!/stroke-linejoin\s*:/i.test(next)) {
+      next = `${next};stroke-linejoin:round`;
+    } else {
+      next = next.replace(/stroke-linejoin\s*:\s*[^;]+/gi, "stroke-linejoin:round");
+    }
+    if (!/stroke-linecap\s*:/i.test(next)) {
+      next = `${next};stroke-linecap:round`;
+    } else {
+      next = next.replace(/stroke-linecap\s*:\s*[^;]+/gi, "stroke-linecap:round");
+    }
+    if (!/paint-order\s*:/i.test(next)) {
+      next = `${next};paint-order:stroke fill`;
     }
     return `style="${next}"`;
   });
 
   // Normalize root <svg> sizing for a square, nose-up transparent tile
   svg = svg.replace(/<svg\b([^>]*)>/i, (_m, attrs) => {
-    let next = String(attrs)
+    const next = String(attrs)
       .replace(/\swidth="[^"]*"/gi, "")
       .replace(/\sheight="[^"]*"/gi, "")
-      .replace(/\spreserveAspectRatio="[^"]*"/gi, "");
-    if (!/viewBox=/i.test(next)) {
-      next += ' viewBox="0 0 80 80"';
-    }
-    return `<svg${next} width="${tileSize}" height="${tileSize}" preserveAspectRatio="xMidYMid meet">`;
+      .replace(/\spreserveAspectRatio="[^"]*"/gi, "")
+      .replace(/\sviewBox="[^"]*"/gi, "");
+    return `<svg${next} viewBox="${viewBox}" width="${tileSize}" height="${tileSize}" preserveAspectRatio="xMidYMid meet">`;
   });
 
   return svg;

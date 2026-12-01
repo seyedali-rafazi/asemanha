@@ -12,7 +12,7 @@ import MapView from "./components/MapView/MapView";
 import MapResizeHandler from "./components/MapResizeHandler/MapResizeHandler";
 import { useMemo, useRef, type FC, type ReactNode } from "react";
 import { useAppSelector } from "../../store/hooks";
-import { getMapStyleUrl } from "../../store/mapStyles";
+import { getMapDimColor, getMapStyleUrl } from "../../store/mapStyles";
 import MapFlatViewEnforcer from "./components/MapFlatViewEnforcer/MapFlatViewEnforcer";
 import MapStyleSynchronizer from "./components/MapStyleSynchronizer/MapStyleSynchronizer";
 import MapViewportSync from "./components/MapViewportSync/MapViewportSync";
@@ -63,6 +63,7 @@ const AsemanhaMap: FC<AsemanhaMapProps> = ({ children }) => {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
   const mapStyleId = useAppSelector((state) => state.settings.mapStyleId);
+  const dimColor = getMapDimColor(mapStyleId);
   const bootMapStyleRef = useRef<string | null>(null);
   if (bootMapStyleRef.current === null) {
     bootMapStyleRef.current = getMapStyleUrl(mapStyleId);
@@ -109,7 +110,7 @@ const AsemanhaMap: FC<AsemanhaMapProps> = ({ children }) => {
             id="dark-shadow-layer"
             type="fill"
             paint={{
-              "fill-color": "rgba(0, 0, 0, 0.2)", // 🎛️ Adjust your darkness here
+              "fill-color": dimColor,
             }}
           />
         </Source>
