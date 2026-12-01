@@ -129,7 +129,7 @@ export function useFleetStatsQuery(
 }
 
 /**
- * Hook to query airports list with long TTL caching.
+ * Hook to load static worldwide airports dataset once per session.
  */
 export function useAirportsQuery(
   options?: Partial<UseQueryOptions<Airport[], Error>>
@@ -137,13 +137,14 @@ export function useAirportsQuery(
   return useQuery<Airport[], Error>({
     queryKey: queryKeys.airports.all,
     queryFn: fetchAirports,
-    staleTime: 5 * 60 * 1000,
+    staleTime: Infinity,
+    gcTime: Infinity,
     ...options,
   });
 }
 
 /**
- * Hook to query ground radar / ADS-B antennas list with long TTL caching.
+ * Hook to load static worldwide ground radar / ADS-B / navaid antennas dataset once per session.
  */
 export function useAntennasQuery(
   options?: Partial<UseQueryOptions<Antenna[], Error>>
@@ -151,7 +152,8 @@ export function useAntennasQuery(
   return useQuery<Antenna[], Error>({
     queryKey: queryKeys.antennas.all,
     queryFn: fetchAntennas,
-    staleTime: 5 * 60 * 1000,
+    staleTime: Infinity,
+    gcTime: Infinity,
     ...options,
   });
 }

@@ -48,10 +48,20 @@ function getItemLabel(category: LayerCategory, item: Aircraft | Airport | Antenn
   }
   if (category === "airports") {
     const a = item as Airport;
-    return { primary: a.name, secondary: `${a.iata} / ${a.icao} · ${a.city}` };
+    const codes = [a.iata, a.icao].filter(Boolean).join(" / ");
+    const location = [a.city, a.country].filter(Boolean).join(", ");
+    return {
+      primary: a.name,
+      secondary: [codes, location].filter(Boolean).join(" · "),
+    };
   }
   const a = item as Antenna;
-  return { primary: a.name, secondary: `${a.type} · ${a.status}` };
+  return {
+    primary: a.name,
+    secondary: [a.type, a.country || a.operator, a.range_km ? `${a.range_km} km` : ""]
+      .filter(Boolean)
+      .join(" · "),
+  };
 }
 
 function matchesSearch(
@@ -62,11 +72,21 @@ function matchesSearch(
   const q = query.toLowerCase().trim();
   if (!q) return true;
   const { primary, secondary } = getItemLabel(category, item);
-  return (
+  if (
     primary.toLowerCase().includes(q) ||
     secondary.toLowerCase().includes(q) ||
     item.id.toLowerCase().includes(q)
-  );
+  ) {
+    return true;
+  }
+  if (category === "antennas") {
+    const a = item as Antenna;
+    return Boolean(
+      a.frequency?.toLowerCase().includes(q) ||
+        a.operator?.toLowerCase().includes(q)
+    );
+  }
+  return false;
 }
 
 export default function LayersPanel() {
@@ -81,7 +101,7 @@ export default function LayersPanel() {
     searchQuery,
     setSearchQuery,
     selectedEntity,
-    selectEntity,
+    focusEntity,
     airports,
     antennas,
     getEntityData,
@@ -103,9 +123,10 @@ export default function LayersPanel() {
     );
   }, [activeCategory, liveAirplanes, airports, antennas, searchQuery]);
 
-  const visibleCount = items.filter((item) =>
-    isItemVisible(activeCategory, item.id)
-  ).length;
+  const visibleCount = useMemo(
+    () => items.reduce((acc, item) => acc + (isItemVisible(activeCategory, item.id) ? 1 : 0), 0),
+    [items, isItemVisible, activeCategory]
+  );
 
   const selectedData = selectedEntity
     ? getEntityData(selectedEntity.category, selectedEntity.id)
@@ -158,7 +179,7 @@ export default function LayersPanel() {
           </Typography>
         </Stack>
         <Typography variant="caption" color="text.secondary">
-          {visibleCount}/{items.length}
+          {visibleCount.toLocaleString()}/{items.length.toLocaleString()}
         </Typography>
       </Stack>
 
@@ -247,7 +268,7 @@ export default function LayersPanel() {
                 >
                   <ListItemButton
                     selected={isSelected}
-                    onClick={() => selectEntity(activeCategory, item.id)}
+                    onClick={() => focusEntity(activeCategory, item.id)}
                     sx={{
                       borderRadius: 1.5,
                       py: 0.75,

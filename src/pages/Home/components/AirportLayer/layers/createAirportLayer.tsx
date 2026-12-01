@@ -7,6 +7,8 @@ interface CreateAirportLayerOptions {
   onAirportHover?: (airport: Airport | null) => void;
   pickable?: boolean;
   showLabels?: boolean;
+  labelData?: Airport[];
+  iconSize?: number;
 }
 
 const AIRPORT_PIN_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
@@ -50,6 +52,8 @@ export function createAirportLayer(
     onAirportHover,
     pickable = true,
     showLabels = true,
+    labelData,
+    iconSize = 30,
   } = options;
 
   const layers: Layer[] = [
@@ -62,7 +66,7 @@ export function createAirportLayer(
       getIcon: () => "airport",
       getPosition: (d) => [d.lon, d.lat, 0],
       sizeUnits: "pixels",
-      getSize: 32,
+      getSize: iconSize,
       billboard: true,
       autoHighlight: true,
       highlightColor: [147, 197, 253, 110],
@@ -83,11 +87,12 @@ export function createAirportLayer(
     }),
   ];
 
-  if (showLabels) {
+  const labelsToRender = labelData ?? data;
+  if (showLabels && labelsToRender.length > 0) {
     layers.push(
       new TextLayer<Airport>({
         id: "airport-label-layer",
-        data,
+        data: labelsToRender,
         pickable: false,
         getPosition: (d) => [d.lon, d.lat, 0],
         getText: (d) => (d.iata || d.icao || "").toUpperCase(),

@@ -5,6 +5,7 @@ interface CreateAntennaLayerOptions {
   onAntennaClick?: (antenna: Antenna) => void;
   onAntennaHover?: (antenna: Antenna | null) => void;
   pickable?: boolean;
+  iconSize?: number;
 }
 
 const ANTENNA_ATLAS_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="128" viewBox="0 0 512 128">
@@ -99,7 +100,7 @@ export function createAntennaLayer(
   data: Antenna[],
   options: CreateAntennaLayerOptions = {}
 ) {
-  const { onAntennaClick, onAntennaHover, pickable = true } = options;
+  const { onAntennaClick, onAntennaHover, pickable = true, iconSize = 24 } = options;
 
   return new IconLayer<Antenna>({
     id: "antenna-icon-layer",
@@ -110,7 +111,7 @@ export function createAntennaLayer(
     getIcon: resolveAntennaIconId,
     getPosition: (d) => [d.lon, d.lat, 0],
     sizeUnits: "pixels",
-    getSize: 24,
+    getSize: iconSize,
     billboard: true,
     autoHighlight: true,
     highlightColor: [216, 180, 254, 110],

@@ -48,17 +48,6 @@ interface MapLayersContextValue {
 
 const MapLayersContext = createContext<MapLayersContextValue | null>(null);
 
-function buildDefaultVisibility(
-  airports: Airport[],
-  antennas: Antenna[]
-): ItemVisibility {
-  return {
-    airplanes: {},
-    airports: Object.fromEntries(airports.map((a) => [a.id, true])),
-    antennas: Object.fromEntries(antennas.map((a) => [a.id, true])),
-  };
-}
-
 export function MapLayersProvider({ children }: { children: ReactNode }) {
   const { getAircraftById } = useLiveAircraftEngine();
 
@@ -71,28 +60,24 @@ export function MapLayersProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (airportsQuery.data && airportsQuery.data.length > 0) {
       setAirports(airportsQuery.data);
-      setItemVisibility((prev) => ({
-        ...prev,
-        airports: {
-          ...Object.fromEntries(airportsQuery.data!.map((a) => [a.id, true])),
-          ...prev.airports,
-        },
-      }));
     }
   }, [airportsQuery.data]);
 
   useEffect(() => {
     if (antennasQuery.data && antennasQuery.data.length > 0) {
       setAntennas(antennasQuery.data);
-      setItemVisibility((prev) => ({
-        ...prev,
-        antennas: {
-          ...Object.fromEntries(antennasQuery.data!.map((a) => [a.id, true])),
-          ...prev.antennas,
-        },
-      }));
     }
   }, [antennasQuery.data]);
+
+  // O(1) lookup maps for worldwide datasets (9,700+ airports, 11,000+ antennas)
+  const airportsById = useMemo(
+    () => new Map(airports.map((a) => [a.id, a])),
+    [airports]
+  );
+  const antennasById = useMemo(
+    () => new Map(antennas.map((a) => [a.id, a])),
+    [antennas]
+  );
 
   const [activeCategory, setActiveCategory] =
     useState<LayerCategory>("airplanes");
@@ -103,9 +88,21 @@ export function MapLayersProvider({ children }: { children: ReactNode }) {
     airports: true,
     antennas: true,
   });
-  const [itemVisibility, setItemVisibility] = useState<ItemVisibility>(() =>
-    buildDefaultVisibility(airportData as Airport[], antennaData as Antenna[])
-  );
+
+  // Sparse visibility model: default per category + only explicit per-item overrides
+  const [categoryDefaultVisible, setCategoryDefaultVisible] = useState<
+    Record<LayerCategory, boolean>
+  >({
+    airplanes: true,
+    airports: true,
+    antennas: true,
+  });
+  const [itemVisibility, setItemVisibility] = useState<ItemVisibility>({
+    airplanes: {},
+    airports: {},
+    antennas: {},
+  });
+
   const [searchQuery, setSearchQueryState] = useState<
     Record<LayerCategory, string>
   >({
@@ -133,32 +130,38 @@ export function MapLayersProvider({ children }: { children: ReactNode }) {
 
   const toggleItemVisibility = useCallback(
     (category: LayerCategory, id: string) => {
-      setItemVisibility((prev) => ({
-        ...prev,
-        [category]: {
-          ...prev[category],
-          [id]: !(prev[category]?.[id] ?? true),
-        },
-      }));
+      setItemVisibility((prev) => {
+        const current = prev[category]?.[id] ?? categoryDefaultVisible[category];
+        return {
+          ...prev,
+          [category]: {
+            ...prev[category],
+            [id]: !current,
+          },
+        };
+      });
     },
-    []
+    [categoryDefaultVisible]
   );
 
   const isItemVisible = useCallback(
     (category: LayerCategory, id: string) => {
       if (!categoryEnabled[category]) return false;
-      return itemVisibility[category]?.[id] ?? true;
+      const override = itemVisibility[category]?.[id];
+      return override !== undefined ? override : categoryDefaultVisible[category];
     },
-    [categoryEnabled, itemVisibility]
+    [categoryEnabled, itemVisibility, categoryDefaultVisible]
   );
 
   const setCategoryItemsVisibility = useCallback(
     (category: LayerCategory, visible: boolean) => {
+      setCategoryDefaultVisible((prev) => ({
+        ...prev,
+        [category]: visible,
+      }));
       setItemVisibility((prev) => ({
         ...prev,
-        [category]: Object.fromEntries(
-          Object.keys(prev[category] || {}).map((id) => [id, visible])
-        ),
+        [category]: {},
       }));
     },
     []
@@ -177,11 +180,11 @@ export function MapLayersProvider({ children }: { children: ReactNode }) {
         return getAircraftById(id) || null;
       }
       if (category === "airports") {
-        return airports.find((a) => a.id === id) ?? null;
+        return airportsById.get(id) ?? null;
       }
-      return antennas.find((a) => a.id === id) ?? null;
+      return antennasById.get(id) ?? null;
     },
-    [getAircraftById, airports, antennas]
+    [getAircraftById, airportsById, antennasById]
   );
 
   const selectEntity = useCallback(

@@ -259,6 +259,7 @@ function AntennaPopupContent({
           value={antenna?.range_km != null ? `${antenna.range_km} km` : "—"}
         />
         <InfoRow label="Operator" value={antenna?.operator || "—"} />
+        {antenna?.country && <InfoRow label="Country" value={antenna.country} />}
         <InfoRow label="Status" value={antenna?.status || "—"} />
         <InfoRow
           label="Position"

@@ -9,4 +9,5 @@ export interface Airport {
   country: string;
   elevation_ft: number;
   runways: number;
+  size?: "large" | "medium" | "small";
 }

@@ -6,9 +6,7 @@ import type {
   AircraftTrackResponse,
   AirLabsFlight,
   Airport,
-  AirportListResponse,
   Antenna,
-  AntennaListResponse,
   BackendHealthResponse,
   BboxParams,
   CacheStatusResponse,
@@ -61,12 +59,20 @@ export async function fetchFleetStats(
   });
 }
 
+async function fetchStaticJson<T>(url: string): Promise<T[]> {
+  const res = await fetch(url);
+  if (!res.ok) {
+    throw new Error(`Static dataset ${url} returned ${res.status}`);
+  }
+  const data = (await res.json()) as unknown;
+  return Array.isArray(data) ? (data as T[]) : [];
+}
+
 /**
- * Fetch all airports
+ * Fetch all worldwide airports directly from static frontend dataset (no backend bandwidth used)
  */
 export async function fetchAirports(): Promise<Airport[]> {
-  const res = await apiClient<AirportListResponse>("/airports");
-  return res.airports || [];
+  return fetchStaticJson<Airport>("/data/world_airports.json");
 }
 
 /**
@@ -77,11 +83,10 @@ export async function fetchAirportDetail(code: string): Promise<Airport> {
 }
 
 /**
- * Fetch all radar / ADS-B ground stations
+ * Fetch all worldwide radar / ADS-B / navaid ground stations directly from static frontend dataset
  */
 export async function fetchAntennas(): Promise<Antenna[]> {
-  const res = await apiClient<AntennaListResponse>("/antennas");
-  return res.antennas || [];
+  return fetchStaticJson<Antenna>("/data/world_antennas.json");
 }
 
 /**

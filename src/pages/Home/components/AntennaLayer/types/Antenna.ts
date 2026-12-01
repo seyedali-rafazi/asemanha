@@ -7,5 +7,7 @@ export interface Antenna {
   frequency: string;
   range_km: number;
   operator: string;
+  country?: string;
+  power?: "HIGH" | "MEDIUM" | "LOW";
   status: "active" | "inactive";
 }
