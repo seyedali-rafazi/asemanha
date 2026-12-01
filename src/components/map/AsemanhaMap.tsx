@@ -12,7 +12,11 @@ import MapView from "./components/MapView/MapView";
 import MapResizeHandler from "./components/MapResizeHandler/MapResizeHandler";
 import { useMemo, useRef, type FC, type ReactNode } from "react";
 import { useAppSelector } from "../../store/hooks";
-import { getMapDimColor, getMapStyleUrl } from "../../store/mapStyles";
+import {
+  getMapDimColor,
+  getMapStyleUrl,
+  transformMapRequest,
+} from "../../store/mapStyles";
 import MapFlatViewEnforcer from "./components/MapFlatViewEnforcer/MapFlatViewEnforcer";
 import MapStyleSynchronizer from "./components/MapStyleSynchronizer/MapStyleSynchronizer";
 import MapViewportSync from "./components/MapViewportSync/MapViewportSync";
@@ -88,6 +92,7 @@ const AsemanhaMap: FC<AsemanhaMapProps> = ({ children }) => {
         mapLib={maplibregl}
         initialViewState={initialViewState}
         mapStyle={bootMapStyleRef.current}
+        transformRequest={transformMapRequest}
         dragRotate={false}
         pitchWithRotate={false}
         touchPitch={false}

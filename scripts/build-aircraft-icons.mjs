@@ -229,7 +229,12 @@ async function main() {
     },
   })
     .composite(composites)
-    .png()
+    .png({
+      palette: true,
+      quality: 90,
+      compressionLevel: 9,
+      effort: 6,
+    })
     .toFile(path.join(outDir, "aircraft-atlas.png"));
 
   const manifest = {

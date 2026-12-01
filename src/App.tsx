@@ -1,3 +1,4 @@
+import { lazy, Suspense, type ReactNode } from "react";
 import {
   AirplanemodeActive,
   HomeOutlined,
@@ -5,23 +6,54 @@ import {
   Route as RouteIcon,
   Settings,
 } from "@mui/icons-material";
-import { createTheme, CssBaseline, ThemeProvider } from "@mui/material";
+import {
+  Box,
+  CircularProgress,
+  createTheme,
+  CssBaseline,
+  ThemeProvider,
+} from "@mui/material";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { Provider } from "react-redux";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "sonner";
 import { store } from "./store";
 import { queryClient } from "./services/queryClient";
-import SettingsPanel from "./pages/Settings/SettingsPanel";
 import AppShell from "./components/layout/AppShell";
 import { SidebarProvider } from "./components/utils/Sidebar/SidebarProvider";
-import TracksPanel from "./pages/Home/components/AircraftLayer/components/TracksPanel/TracksPanel";
 import { AircraftProvider } from "./pages/Home/components/AircraftLayer/context/AircraftContext";
 import { LiveAircraftProvider } from "./pages/Home/components/AircraftLayer/context/LiveAircraftContext";
-import LayersPanel from "./pages/Home/components/LayersPanel/LayersPanel";
 import { MapLayersProvider } from "./pages/Home/context/MapLayersContext";
-import AircraftDetailPage from "./pages/Aircraft/AircraftDetailPage";
-import AircraftListPage from "./pages/Aircraft/AircraftListPage";
+
+const SettingsPanel = lazy(() => import("./pages/Settings/SettingsPanel"));
+const TracksPanel = lazy(
+  () => import("./pages/Home/components/AircraftLayer/components/TracksPanel/TracksPanel")
+);
+const LayersPanel = lazy(
+  () => import("./pages/Home/components/LayersPanel/LayersPanel")
+);
+const AircraftListPage = lazy(() => import("./pages/Aircraft/AircraftListPage"));
+const AircraftDetailPage = lazy(() => import("./pages/Aircraft/AircraftDetailPage"));
+
+function LazyFallback({ fullHeight = false }: { fullHeight?: boolean }) {
+  return (
+    <Box
+      sx={{
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        width: "100%",
+        height: fullHeight ? "100%" : 120,
+      }}
+    >
+      <CircularProgress size={24} />
+    </Box>
+  );
+}
+
+function withSuspense(node: ReactNode, fullHeight = false) {
+  return <Suspense fallback={<LazyFallback fullHeight={fullHeight} />}>{node}</Suspense>;
+}
 
 const theme = createTheme({
   palette: {
@@ -70,20 +102,20 @@ const sidebarConfig = [
     id: "layers",
     textButton: "Layers",
     position: "top",
-    component: <LayersPanel />,
+    component: withSuspense(<LayersPanel />),
     icon: <Layers />,
   },
   {
     id: "tracks",
     textButton: "Tracks",
     position: "top",
-    component: <TracksPanel />,
+    component: withSuspense(<TracksPanel />),
     icon: <RouteIcon />,
   },
   {
     id: "setting",
     textButton: "Setting",
-    component: <SettingsPanel />,
+    component: withSuspense(<SettingsPanel />),
     position: "bottom",
     icon: <Settings />,
   },
@@ -104,8 +136,14 @@ export default function App() {
                     <Routes>
                       <Route element={<AppShell />}>
                         <Route index element={null} />
-                        <Route path="airplane" element={<AircraftListPage />} />
-                        <Route path="airplane/:id" element={<AircraftDetailPage />} />
+                        <Route
+                          path="airplane"
+                          element={withSuspense(<AircraftListPage />, true)}
+                        />
+                        <Route
+                          path="airplane/:id"
+                          element={withSuspense(<AircraftDetailPage />, true)}
+                        />
                       </Route>
                     </Routes>
                   </SidebarProvider>

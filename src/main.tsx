@@ -3,6 +3,23 @@ import { createRoot } from 'react-dom/client'
 import './App.css'
 import App from './App.tsx'
 
+;(window as Window & { __ASE_APP_MOUNTED__?: boolean }).__ASE_APP_MOUNTED__ = true
+
+// Recover gracefully if a lazy-loaded JS chunk drops mid-transfer on unstable networks.
+const CHUNK_RELOAD_KEY = 'ase:chunk-reload-at'
+window.addEventListener('vite:preloadError', (event) => {
+  try {
+    const last = Number(sessionStorage.getItem(CHUNK_RELOAD_KEY) || 0)
+    if (Date.now() - last > 30_000) {
+      sessionStorage.setItem(CHUNK_RELOAD_KEY, String(Date.now()))
+      event.preventDefault()
+      window.location.reload()
+    }
+  } catch {
+    // Ignore storage access errors in restricted browsing modes.
+  }
+})
+
 const LOADER_MIN_MS = 1200
 const loaderStart = performance.now()
 

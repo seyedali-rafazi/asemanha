@@ -15,35 +15,74 @@ const LocateUser = () => {
   const [loading, setLoading] = useState(false);
   const theme = useTheme();
 
+  const flyToPosition = (longitude: number, latitude: number) => {
+    if (!map) return;
+    map.flyTo({
+      center: [longitude, latitude],
+      zoom: 12,
+      speed: 1.5,
+      curve: 1,
+    });
+  };
+
+  const getBrowserPosition = (): Promise<{ latitude: number; longitude: number }> =>
+    new Promise((resolve, reject) => {
+      if (typeof navigator === "undefined" || !navigator.geolocation) {
+        reject(new Error("Geolocation not supported"));
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        (pos) =>
+          resolve({
+            latitude: pos.coords.latitude,
+            longitude: pos.coords.longitude,
+          }),
+        (err) => reject(err),
+        { enableHighAccuracy: false, timeout: 6000, maximumAge: 300000 }
+      );
+    });
+
   const handleLocate = async () => {
     if (!map) return;
 
     setLoading(true);
     try {
-      // Fetching location based on IP using a free service
-      const response = await fetch("https://ipapi.co/json/");
+      // Prefer native browser geolocation first (works without any external API).
+      const coords = await getBrowserPosition();
+      flyToPosition(coords.longitude, coords.latitude);
+      setLoading(false);
+      return;
+    } catch {
+      // Fall back to IP-based lookup with a short timeout.
+    }
+
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 6000);
+    try {
+      const response = await fetch("https://ipapi.co/json/", {
+        signal: controller.signal,
+      });
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
       const data = await response.json();
 
       if (data.latitude && data.longitude) {
-        map.flyTo({
-          center: [data.longitude, data.latitude],
-          zoom: 12,
-          speed: 1.5,
-          curve: 1,
-        });
+        flyToPosition(data.longitude, data.latitude);
       } else {
-        console.error("Location data not available");
+        toast.error("Location data not available");
       }
-    } catch (error) {
-      toast.error("Error fetching IP location");
+    } catch {
+      toast.error("Unable to determine your location");
     } finally {
+      window.clearTimeout(timer);
       setLoading(false);
     }
   };
 
   return (
     <Box>
-      <Tooltip title="Locate me (IP)" placement="left" arrow>
+      <Tooltip title="Locate me" placement="left" arrow>
         <IconButton
           onClick={handleLocate}
           disabled={loading}

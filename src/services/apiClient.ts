@@ -58,11 +58,13 @@ export async function apiClient<T>(
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
+  const hasBody = customConfig.body !== undefined && customConfig.body !== null;
+
   try {
     const response = await fetch(url, {
       ...customConfig,
       headers: {
-        "Content-Type": "application/json",
+        ...(hasBody ? { "Content-Type": "application/json" } : {}),
         Accept: "application/json",
         ...headers,
       },

@@ -3,6 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preconnect" href="https://tiles.raah.ir" crossorigin />
+    <link rel="dns-prefetch" href="https://tiles.raah.ir" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#0f1113" />
     <meta name="description" content="Asemanyar — real-time flight tracking map for Iranian airspace. Track aircraft, airports, and antennas on an interactive aviation map with drawing and measurement tools." />
@@ -327,6 +329,29 @@
       .app-loading__status--fade {
         opacity: 0;
       }
+      .app-loading__retry {
+        display: none;
+        margin-top: 4px;
+        padding: 8px 18px;
+        border-radius: 999px;
+        border: 1px solid rgba(66, 165, 245, 0.55);
+        background: rgba(25, 118, 210, 0.22);
+        color: #e3f2fd;
+        font-size: 12px;
+        letter-spacing: 1px;
+        text-transform: uppercase;
+        cursor: pointer;
+        transition: background 0.2s ease, border-color 0.2s ease;
+      }
+      .app-loading__retry:hover {
+        background: rgba(25, 118, 210, 0.42);
+        border-color: rgba(66, 165, 245, 0.9);
+      }
+      .app-loading__retry--visible {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
     </style>
   </head>
   <body>
@@ -372,6 +397,14 @@
       <div class="app-loading__status" id="app-loading-status">
         Initializing map engine
       </div>
+      <button
+        type="button"
+        class="app-loading__retry"
+        id="app-loading-retry"
+        onclick="window.location.reload()"
+      >
+        Retry connection
+      </button>
     </div>
 
     <script>
@@ -384,20 +417,62 @@
           "Almost ready",
         ];
         var el = document.getElementById("app-loading-status");
+        var retryBtn = document.getElementById("app-loading-retry");
         var i = 0;
+
+        function showRetry(reason) {
+          if (window.__ASE_APP_MOUNTED__) return;
+          var loader = document.getElementById("app-loading");
+          if (!loader || loader.classList.contains("app-loading--hidden")) return;
+          if (el) {
+            el.classList.remove("app-loading__status--fade");
+            el.textContent = reason;
+          }
+          if (retryBtn) {
+            retryBtn.classList.add("app-loading__retry--visible");
+          }
+        }
+
         var timer = setInterval(function () {
           var loader = document.getElementById("app-loading");
-          if (!el || !loader || loader.classList.contains("app-loading--hidden")) {
+          if (
+            !el ||
+            !loader ||
+            loader.classList.contains("app-loading--hidden") ||
+            window.__ASE_APP_MOUNTED__
+          ) {
             clearInterval(timer);
             return;
           }
           el.classList.add("app-loading__status--fade");
           setTimeout(function () {
+            if (window.__ASE_APP_MOUNTED__) return;
             i = Math.min(i + 1, messages.length - 1);
             el.textContent = messages[i];
             el.classList.remove("app-loading__status--fade");
           }, 300);
         }, 1600);
+
+        // If slow/throttled networks stall initial module download, expose a retry control
+        // instead of hanging indefinitely on the splash screen.
+        setTimeout(function () {
+          if (!window.__ASE_APP_MOUNTED__) {
+            clearInterval(timer);
+            showRetry("Slow connection detected — tap to retry");
+          }
+        }, 15000);
+
+        window.addEventListener(
+          "error",
+          function (evt) {
+            var target = evt && evt.target;
+            if (target && target.tagName === "SCRIPT" && !window.__ASE_APP_MOUNTED__) {
+              clearInterval(timer);
+              showRetry("Connection interrupted — tap to retry");
+            }
+          },
+          true
+        );
       })();
     </script>
     <script type="module" src="/src/main.tsx"></script>

@@ -34,6 +34,48 @@ export function getMapStyleUrl(id: MapStyleId): string {
 }
 
 /**
+ * Routes foreign map tile/style hosts (Carto, Esri) through same-origin reverse
+ * proxy paths so they load reliably on restricted Iranian networks without a VPN,
+ * while keeping domestic `tiles.raah.ir` requests direct.
+ */
+export function transformMapRequest(url: string): { url: string } {
+  if (typeof window === "undefined") {
+    return { url };
+  }
+
+  const origin = window.location.origin;
+
+  if (/^https:\/\/tiles\.basemaps\.cartocdn\.com\//i.test(url)) {
+    return {
+      url: url.replace(
+        /^https:\/\/tiles\.basemaps\.cartocdn\.com/i,
+        `${origin}/map-proxy/carto-tiles`
+      ),
+    };
+  }
+
+  if (/^https:\/\/([a-d]\.)?basemaps\.cartocdn\.com\//i.test(url)) {
+    return {
+      url: url.replace(
+        /^https:\/\/([a-d]\.)?basemaps\.cartocdn\.com/i,
+        `${origin}/map-proxy/carto`
+      ),
+    };
+  }
+
+  if (/^https:\/\/server\.arcgisonline\.com\//i.test(url)) {
+    return {
+      url: url.replace(
+        /^https:\/\/server\.arcgisonline\.com/i,
+        `${origin}/map-proxy/esri`
+      ),
+    };
+  }
+
+  return { url };
+}
+
+/**
  * Per-style dimming overlay so light base maps drop to a Flightradar-like
  * medium-dark slate tone while dark/satellite styles stay legible.
  */

@@ -63,6 +63,49 @@ const LiveAircraftContext = createContext<LiveAircraftContextValue | null>(null)
 
 /** Degrees of padding around the viewport for simulation (skip far off-screen planes). */
 const SIM_VIEW_BUFFER_DEG = 0.75;
+const FLEET_CACHE_STORAGE_KEY = "ase:fleet-snapshot:v1";
+const FLEET_CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+const FLEET_CACHE_MAX_ITEMS = 250;
+
+interface StoredFleetSnapshot {
+  savedAt: number;
+  time: number;
+  aircraft: Aircraft[];
+}
+
+function readStoredFleetSnapshot(): StoredFleetSnapshot | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(FLEET_CACHE_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as StoredFleetSnapshot;
+    if (
+      !parsed ||
+      !Array.isArray(parsed.aircraft) ||
+      parsed.aircraft.length === 0 ||
+      Date.now() - Number(parsed.savedAt || 0) > FLEET_CACHE_MAX_AGE_MS
+    ) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredFleetSnapshot(aircraft: Aircraft[], time: number) {
+  if (typeof window === "undefined" || aircraft.length === 0) return;
+  try {
+    const payload: StoredFleetSnapshot = {
+      savedAt: Date.now(),
+      time,
+      aircraft: aircraft.slice(0, FLEET_CACHE_MAX_ITEMS),
+    };
+    window.localStorage.setItem(FLEET_CACHE_STORAGE_KEY, JSON.stringify(payload));
+  } catch {
+    // Ignore storage quota or private-mode restrictions.
+  }
+}
 
 function isInSimViewport(
   lat: number,
@@ -329,14 +372,27 @@ export function LiveAircraftProvider({
     refetchInterval: 10000,
   });
 
+  // Hydrate immediately from the last known snapshot so the map is populated
+  // even if the backend is waking from cold start or the initial fetch is slow.
+  const hydratedFromStorageRef = useRef(false);
+  useEffect(() => {
+    if (hydratedFromStorageRef.current) return;
+    hydratedFromStorageRef.current = true;
+    const stored = readStoredFleetSnapshot();
+    if (stored && aircraftRef.current.length === 0) {
+      handleIncomingAircraft(stored.aircraft, true, stored.time);
+    }
+  }, [handleIncomingAircraft]);
+
   // Sync React Query updates into live fleet (skip placeholder/previous bbox data).
   useEffect(() => {
     if (!aircraftQuery.data || aircraftQuery.isPlaceholderData) return;
-    handleIncomingAircraft(
-      aircraftQuery.data.aircraft || [],
-      aircraftQuery.data.cached,
-      aircraftQuery.data.time
-    );
+    const incoming = aircraftQuery.data.aircraft || [];
+    const ts = aircraftQuery.data.time || Math.floor(Date.now() / 1000);
+    handleIncomingAircraft(incoming, aircraftQuery.data.cached, ts);
+    if (incoming.length > 0) {
+      writeStoredFleetSnapshot(incoming, ts);
+    }
   }, [
     aircraftQuery.data,
     aircraftQuery.isPlaceholderData,
