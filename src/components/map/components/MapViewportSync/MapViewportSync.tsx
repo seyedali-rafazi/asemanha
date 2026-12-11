@@ -35,9 +35,26 @@ export default function MapViewportSync() {
 
       try {
         const bounds = map.getBounds();
-        if (!bounds) return;
-
         const zoom = Number(map.getZoom().toFixed(1));
+        const isGlobe = map.getProjection?.()?.type === "globe";
+
+        if (
+          !bounds ||
+          !Number.isFinite(bounds.getSouth()) ||
+          !Number.isFinite(bounds.getNorth()) ||
+          !Number.isFinite(bounds.getWest()) ||
+          !Number.isFinite(bounds.getEast()) ||
+          (isGlobe && zoom <= 2.8)
+        ) {
+          if (isGlobe) {
+            updateViewport(
+              { lamin: -85, lamax: 85, lomin: -180, lomax: 180, zoom },
+              zoom
+            );
+          }
+          return;
+        }
+
         const south = bounds.getSouth();
         const north = bounds.getNorth();
         const west = bounds.getWest();
@@ -114,6 +131,7 @@ export default function MapViewportSync() {
     map.on("moveend", onMotionEnd);
     map.on("zoomend", onMotionEnd);
     map.on("dragend", onMotionEnd);
+    map.on("ase:projection-change", onMotionEnd);
 
     // Screen / window size change
     map.on("resize", onMotion);
@@ -132,6 +150,7 @@ export default function MapViewportSync() {
       map.off("moveend", onMotionEnd);
       map.off("zoomend", onMotionEnd);
       map.off("dragend", onMotionEnd);
+      map.off("ase:projection-change", onMotionEnd);
 
       map.off("resize", onMotion);
       window.removeEventListener("resize", onMotion);

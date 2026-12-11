@@ -59,6 +59,15 @@ export async function apiClient<T>(
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
   const hasBody = customConfig.body !== undefined && customConfig.body !== null;
+  let authHeader: Record<string, string> = {};
+  try {
+    const token = localStorage.getItem("asemanyar_auth_token");
+    if (token) {
+      authHeader = { Authorization: `Bearer ${token}` };
+    }
+  } catch {
+    // Ignore storage access errors
+  }
 
   try {
     const response = await fetch(url, {
@@ -66,6 +75,7 @@ export async function apiClient<T>(
       headers: {
         ...(hasBody ? { "Content-Type": "application/json" } : {}),
         Accept: "application/json",
+        ...authHeader,
         ...headers,
       },
       signal: controller.signal,

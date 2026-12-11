@@ -27,6 +27,8 @@ class ControlBoxHandler {
     };
 
     (this as any)._container.style.cssText = `
+      position: relative;
+      z-index: 10;
       background: transparent;
       border: none;
       box-shadow: none;

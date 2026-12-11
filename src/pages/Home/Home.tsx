@@ -6,6 +6,7 @@ import MapActivityController from "../../components/map/components/MapActivityCo
 import MapEntitiesLayer from "./components/MapEntitiesLayer/MapEntitiesLayer";
 import MapFocusController from "./components/MapFocusController/MapFocusController";
 import MapItemPopup from "./components/MapItemPopup/MapItemPopup";
+import SpatialFilterLayer from "./components/SpatialFilterLayer/SpatialFilterLayer";
 import { useMapLayers } from "./context/MapLayersContext";
 
 interface HomePageProps {
@@ -29,6 +30,7 @@ const HomePage = ({ mapActive = true }: HomePageProps) => {
       <AsemanhaMap>
         <MapActivityController active={mapActive} />
         <MapFocusController />
+        <SpatialFilterLayer />
         <MapEntitiesLayer active={mapActive} />
         <Box
           sx={{

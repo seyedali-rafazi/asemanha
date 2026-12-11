@@ -13,6 +13,7 @@ interface CreateAircraftLayerOptions {
   iconSize?: number;
   showAltitude?: boolean;
   pickable?: boolean;
+  billboard?: boolean;
   /** Bumps when lat/lon/heading change so Deck re-reads accessors without new data objects. */
   motionVersion?: number;
   /** Bumps only when new telemetry metadata arrives from the API or fleet members change. */
@@ -47,6 +48,7 @@ export function createAircraftIconLayer(
     iconSize = 30,
     showAltitude = true,
     pickable = true,
+    billboard = false,
     motionVersion = 0,
     telemetryVersion = 0,
   } = options;
@@ -79,7 +81,7 @@ export function createAircraftIconLayer(
         const heading = Number(d.heading_deg);
         return Number.isFinite(heading) ? -heading : 0;
       },
-      billboard: false,
+      billboard,
       autoHighlight: true,
       highlightColor: [239, 68, 68, 220],
       updateTriggers: iconTriggers,

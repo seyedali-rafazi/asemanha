@@ -1,29 +1,47 @@
-import { lazy, Suspense, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useMemo, type ReactNode } from "react";
 import {
   AirplanemodeActive,
   HomeOutlined,
   Layers,
+  Login as LoginIcon,
+  Public as PublicIcon,
   Route as RouteIcon,
   Settings,
+  Tune as TuneIcon,
 } from "@mui/icons-material";
 import {
+  Avatar,
   Box,
   CircularProgress,
   createTheme,
   CssBaseline,
   ThemeProvider,
 } from "@mui/material";
-import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Route, Routes, useNavigate } from "react-router-dom";
 import { Provider } from "react-redux";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { Toaster } from "sonner";
+import { Toaster, toast } from "sonner";
 import { store } from "./store";
+import { useAppDispatch, useAppSelector } from "./store/hooks";
+import { setMapProjection } from "./store/settingsSlice";
 import { queryClient } from "./services/queryClient";
 import AppShell from "./components/layout/AppShell";
-import { SidebarProvider } from "./components/utils/Sidebar/SidebarProvider";
+import {
+  SidebarProvider,
+  type SidebarItemConfig,
+} from "./components/utils/Sidebar/SidebarProvider";
+import { AuthProvider, useAuth } from "./context/AuthContext";
 import { AircraftProvider } from "./pages/Home/components/AircraftLayer/context/AircraftContext";
-import { LiveAircraftProvider } from "./pages/Home/components/AircraftLayer/context/LiveAircraftContext";
+import {
+  LiveAircraftProvider,
+  useLiveAircraftEngine,
+  useLiveAircraftStatus,
+} from "./pages/Home/components/AircraftLayer/context/LiveAircraftContext";
 import { MapLayersProvider } from "./pages/Home/context/MapLayersContext";
+import {
+  SpatialFilterProvider,
+  useSpatialFilter,
+} from "./pages/Home/context/SpatialFilterContext";
 
 const SettingsPanel = lazy(() => import("./pages/Settings/SettingsPanel"));
 const TracksPanel = lazy(
@@ -32,8 +50,12 @@ const TracksPanel = lazy(
 const LayersPanel = lazy(
   () => import("./pages/Home/components/LayersPanel/LayersPanel")
 );
+const AdvancedFilterPanel = lazy(
+  () => import("./pages/Home/components/AdvancedFilterPanel/AdvancedFilterPanel")
+);
 const AircraftListPage = lazy(() => import("./pages/Aircraft/AircraftListPage"));
 const AircraftDetailPage = lazy(() => import("./pages/Aircraft/AircraftDetailPage"));
+const AuthPage = lazy(() => import("./pages/Auth/AuthPage"));
 
 function LazyFallback({ fullHeight = false }: { fullHeight?: boolean }) {
   return (
@@ -83,43 +105,191 @@ const theme = createTheme({
   },
 });
 
-const sidebarConfig = [
-  {
-    id: "home",
-    textButton: "Home",
-    position: "top",
-    navigate: "/",
-    icon: <HomeOutlined />,
-  },
-  {
-    id: "airplane",
-    textButton: "Airplane",
-    position: "top",
-    navigate: "/airplane",
-    icon: <AirplanemodeActive />,
-  },
-  {
-    id: "layers",
-    textButton: "Layers",
-    position: "top",
-    component: withSuspense(<LayersPanel />),
-    icon: <Layers />,
-  },
-  {
-    id: "tracks",
-    textButton: "Tracks",
-    position: "top",
-    component: withSuspense(<TracksPanel />),
-    icon: <RouteIcon />,
-  },
-  {
-    id: "setting",
-    textButton: "Setting",
-    component: withSuspense(<SettingsPanel />),
-    position: "bottom",
-    icon: <Settings />,
-  },
-];
+const settingsPanelNode = withSuspense(<SettingsPanel />);
+const tracksPanelNode = withSuspense(<TracksPanel />);
+const layersPanelNode = withSuspense(<LayersPanel />);
+const advancedFilterPanelNode = withSuspense(<AdvancedFilterPanel />);
+
+function AppContent() {
+  const { user, isAuthenticated } = useAuth();
+  const { hasActiveFilters } = useLiveAircraftStatus();
+  const { clearAdvancedFilters } = useLiveAircraftEngine();
+  const { hasSpatialFilter, clearShape } = useSpatialFilter();
+  const isAnyFilterActive = isAuthenticated && (hasActiveFilters || hasSpatialFilter);
+  const navigate = useNavigate();
+  const dispatch = useAppDispatch();
+  const mapProjection = useAppSelector((state) => state.settings.mapProjection);
+  const isGlobeActive = isAuthenticated && mapProjection === "globe";
+
+  // Clear auth-gated filters if the user signs out
+  useEffect(() => {
+    if (!isAuthenticated) {
+      if (hasActiveFilters) clearAdvancedFilters();
+      if (hasSpatialFilter) clearShape();
+    }
+  }, [isAuthenticated, hasActiveFilters, hasSpatialFilter, clearAdvancedFilters, clearShape]);
+
+  const sidebarConfig = useMemo<SidebarItemConfig[]>(() => {
+    const userInitial = (user?.full_name || user?.email || "U").charAt(0).toUpperCase();
+
+    return [
+      {
+        id: "home",
+        textButton: "Home",
+        position: "top",
+        section: "pages",
+        navigate: "/",
+        tooltip: "Live Flight Map",
+        icon: <HomeOutlined />,
+      },
+      {
+        id: "airplane",
+        textButton: "Airplane",
+        position: "top",
+        section: "pages",
+        navigate: "/airplane",
+        tooltip: "Fleet Directory",
+        icon: <AirplanemodeActive />,
+      },
+      {
+        id: "layers",
+        textButton: "Layers",
+        position: "top",
+        section: "tools",
+        allowedRoutes: ["/"],
+        disabledTooltip: "Layers panel is only available on the Home map",
+        component: layersPanelNode,
+        icon: <Layers />,
+      },
+      {
+        id: "tracks",
+        textButton: "Tracks",
+        position: "top",
+        section: "tools",
+        allowedRoutes: ["/"],
+        disabledTooltip: "Tracks panel is only available on the Home map",
+        component: tracksPanelNode,
+        icon: <RouteIcon />,
+      },
+      {
+        id: "filter",
+        textButton: "Filter",
+        position: "top",
+        section: "tools",
+        allowedRoutes: ["/"],
+        disabledTooltip: "Advanced Filter is only available on the Home map",
+        locked: !isAuthenticated,
+        tooltip: !isAuthenticated
+          ? "Advanced Filter (Sign in required)"
+          : isAnyFilterActive
+            ? "Advanced Filter (Active)"
+            : "Advanced Filter",
+        badgeDot: isAnyFilterActive,
+        component: isAuthenticated ? advancedFilterPanelNode : undefined,
+        onClick: !isAuthenticated
+          ? () => {
+              toast.info("Please sign in to access Advanced Filter", {
+                action: {
+                  label: "Sign In",
+                  onClick: () => navigate("/auth"),
+                },
+              });
+            }
+          : undefined,
+        icon: <TuneIcon />,
+      },
+      {
+        id: "globe",
+        textButton: "Globe",
+        position: "top",
+        section: "tools",
+        allowedRoutes: ["/"],
+        disabledTooltip: "Globe view is only available on the Home map",
+        active: isGlobeActive,
+        locked: !isAuthenticated,
+        tooltip: !isAuthenticated
+          ? "3D Globe View (Sign in required)"
+          : isGlobeActive
+            ? "Switch to Flat Map"
+            : "Switch to 3D Globe",
+        icon: <PublicIcon />,
+        onClick: () => {
+          if (!isAuthenticated) {
+            toast.info("Please sign in to access 3D Globe view", {
+              action: {
+                label: "Sign In",
+                onClick: () => navigate("/auth"),
+              },
+            });
+            return;
+          }
+          dispatch(setMapProjection(isGlobeActive ? "mercator" : "globe"));
+        },
+      },
+      {
+        id: "auth",
+        textButton: isAuthenticated ? "Account" : "Login",
+        position: "bottom",
+        section: "account",
+        variant: "auth",
+        badgeDot: isAuthenticated,
+        navigate: "/auth",
+        tooltip: isAuthenticated
+          ? `Signed in as ${user?.email}`
+          : "Sign In or Create Account",
+        icon: isAuthenticated ? (
+          <Avatar
+            src={user?.avatar_url ?? undefined}
+            sx={{
+              width: 24,
+              height: 24,
+              mb: 0.35,
+              fontSize: "0.75rem",
+              fontWeight: 700,
+              bgcolor: "primary.main",
+              color: "#fff",
+            }}
+          >
+            {userInitial}
+          </Avatar>
+        ) : (
+          <LoginIcon />
+        ),
+      },
+      {
+        id: "setting",
+        textButton: "Setting",
+        component: settingsPanelNode,
+        position: "bottom",
+        section: "system",
+        tooltip: "Map & App Settings",
+        icon: <Settings />,
+      },
+    ];
+  }, [dispatch, isAnyFilterActive, isAuthenticated, isGlobeActive, navigate, user]);
+
+  return (
+    <SidebarProvider config={sidebarConfig}>
+      <Routes>
+        <Route element={<AppShell />}>
+          <Route index element={null} />
+          <Route
+            path="airplane"
+            element={withSuspense(<AircraftListPage />, true)}
+          />
+          <Route
+            path="airplane/:id"
+            element={withSuspense(<AircraftDetailPage />, true)}
+          />
+          <Route
+            path="auth"
+            element={withSuspense(<AuthPage />, true)}
+          />
+        </Route>
+      </Routes>
+    </SidebarProvider>
+  );
+}
 
 export default function App() {
   return (
@@ -129,27 +299,17 @@ export default function App() {
       <ThemeProvider theme={theme}>
         <QueryClientProvider client={queryClient}>
           <Provider store={store}>
-            <LiveAircraftProvider>
-              <AircraftProvider>
-                <MapLayersProvider>
-                  <SidebarProvider config={sidebarConfig}>
-                    <Routes>
-                      <Route element={<AppShell />}>
-                        <Route index element={null} />
-                        <Route
-                          path="airplane"
-                          element={withSuspense(<AircraftListPage />, true)}
-                        />
-                        <Route
-                          path="airplane/:id"
-                          element={withSuspense(<AircraftDetailPage />, true)}
-                        />
-                      </Route>
-                    </Routes>
-                  </SidebarProvider>
-                </MapLayersProvider>
-              </AircraftProvider>
-            </LiveAircraftProvider>
+            <AuthProvider>
+              <LiveAircraftProvider>
+                <AircraftProvider>
+                  <MapLayersProvider>
+                    <SpatialFilterProvider>
+                      <AppContent />
+                    </SpatialFilterProvider>
+                  </MapLayersProvider>
+                </AircraftProvider>
+              </LiveAircraftProvider>
+            </AuthProvider>
           </Provider>
         </QueryClientProvider>
       </ThemeProvider>

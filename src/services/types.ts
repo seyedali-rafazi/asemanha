@@ -156,8 +156,15 @@ export interface AircraftQueryParams {
   zoom?: number;
   search?: string;
   airline?: string;
+  aircraft_type?: string;
+  origin?: string;
+  destination?: string;
+  country?: string;
+  squawk?: string;
   min_altitude?: number;
   max_altitude?: number;
+  min_speed?: number;
+  max_speed?: number;
   on_ground?: boolean;
   force_refresh?: boolean;
 }

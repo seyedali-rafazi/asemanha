@@ -69,5 +69,10 @@ export function useExclusiveTool(
 }
 
 export function isDrawToolActive(tool: ActiveTool) {
-  return tool === "marker" || tool === "line" || tool === "freedraw";
+  return (
+    tool === "marker" ||
+    tool === "line" ||
+    tool === "freedraw" ||
+    tool === "spatial-filter"
+  );
 }

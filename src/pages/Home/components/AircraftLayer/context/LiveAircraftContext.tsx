@@ -21,7 +21,7 @@ import {
 import { useLocation } from "react-router-dom";
 import { useAircraftListQuery } from "../../../../../hooks/useAircraftQueries";
 import type { WebSocketStatus } from "../../../../../services/websocketService";
-import type { BboxParams } from "../../../../../services/types";
+import type { AircraftQueryParams, BboxParams } from "../../../../../services/types";
 import {
   DEFAULT_MIDDLE_EAST_BBOX,
   DEFAULT_MIDDLE_EAST_MOBILE_BBOX,
@@ -31,6 +31,49 @@ export { DEFAULT_MIDDLE_EAST_BBOX, DEFAULT_MIDDLE_EAST_MOBILE_BBOX };
 
 type TrackPoint = [number, number, number];
 type Listener = () => void;
+
+export interface AdvancedAircraftFilters {
+  search?: string;
+  airline?: string;
+  aircraft_type?: string;
+  origin?: string;
+  destination?: string;
+  country?: string;
+  squawk?: string;
+  min_altitude?: number;
+  max_altitude?: number;
+  min_speed?: number;
+  max_speed?: number;
+  on_ground?: boolean;
+  scope?: "global" | "viewport";
+}
+
+export function hasActiveAdvancedFilters(
+  filters: AdvancedAircraftFilters | null | undefined
+): boolean {
+  if (!filters) return false;
+  return Boolean(
+    filters.search?.trim() ||
+      filters.airline?.trim() ||
+      filters.aircraft_type?.trim() ||
+      filters.origin?.trim() ||
+      filters.destination?.trim() ||
+      filters.country?.trim() ||
+      filters.squawk?.trim() ||
+      filters.min_altitude !== undefined ||
+      filters.max_altitude !== undefined ||
+      filters.min_speed !== undefined ||
+      filters.max_speed !== undefined ||
+      filters.on_ground !== undefined
+  );
+}
+
+const GLOBAL_BBOX: BboxParams = {
+  lamin: -90,
+  lomin: -180,
+  lamax: 90,
+  lomax: 180,
+};
 
 interface LiveAircraftEngineContextValue {
   getAircraftById: (id: string) => Aircraft | null;
@@ -46,6 +89,10 @@ interface LiveAircraftEngineContextValue {
   getTelemetryVersion: () => number;
   refreshFleet: () => Promise<void>;
   updateViewport: (bbox: BboxParams, zoom?: number) => void;
+  advancedFilters: AdvancedAircraftFilters | null;
+  hasActiveFilters: boolean;
+  applyAdvancedFilters: (filters: AdvancedAircraftFilters | null) => void;
+  clearAdvancedFilters: () => void;
 }
 
 interface LiveAircraftStatusContextValue {
@@ -55,6 +102,10 @@ interface LiveAircraftStatusContextValue {
   currentViewport: (BboxParams & { zoom?: number }) | null;
   isLoading: boolean;
   isFetching: boolean;
+  isFilterApplying: boolean;
+  advancedFilters: AdvancedAircraftFilters | null;
+  hasActiveFilters: boolean;
+  error: Error | null;
 }
 
 interface LiveAircraftProviderProps {
@@ -273,6 +324,16 @@ export function LiveAircraftProvider({
   const [queryViewport, setQueryViewport] = useState<BboxParams>(() =>
     expandBbox(initialViewport)
   );
+  const [advancedFilters, setAdvancedFilters] =
+    useState<AdvancedAircraftFilters | null>(null);
+  const [filterRequestNonce, setFilterRequestNonce] = useState(0);
+  const [isFilterApplying, setIsFilterApplying] = useState(false);
+  const replaceNextResponseRef = useRef(false);
+
+  const hasActiveFilters = useMemo(
+    () => hasActiveAdvancedFilters(advancedFilters),
+    [advancedFilters]
+  );
 
   const activeRef = useRef(isEffectiveActive);
   activeRef.current = isEffectiveActive;
@@ -322,10 +383,16 @@ export function LiveAircraftProvider({
 
   /**
    * Merge telemetry into the live fleet in place.
-   * Never clears the whole list and rebuilds — add / update / soft-remove only.
+   * When replaceMode is true (active backend filter or right after clearing),
+   * reconciles immediately to match the backend response.
    */
   const handleIncomingAircraft = useCallback(
-    (incoming: Aircraft[] = [], cached: boolean = false, time?: number) => {
+    (
+      incoming: Aircraft[] = [],
+      cached: boolean = false,
+      time?: number,
+      replaceMode: boolean = false
+    ) => {
       const localNowSec = Math.floor(Date.now() / 1000);
       const telemetryTs = time || localNowSec;
       const simMap = simStatesRef.current;
@@ -337,8 +404,26 @@ export function LiveAircraftProvider({
       const liveList = aircraftRef.current;
       const liveById = new Map(liveList.map((a) => [a.id, a]));
 
-      // Empty / failed payloads must not wipe the map.
+      // Empty payloads: clear immediately when a filter is active; otherwise soft-prune only.
       if (!incoming.length) {
+        if (replaceMode) {
+          const hadItems = liveList.length > 0 || fleetMap.size > 0;
+          fleetMap.clear();
+          simMap.clear();
+          routeMap.clear();
+          lastSeenMap.clear();
+          aircraftRef.current = [];
+          if (hadItems) {
+            motionVersionRef.current += 1;
+            telemetryVersionRef.current += 1;
+            notifyMotion();
+            notifyFleet();
+          }
+          setIsCached(cached);
+          setLastUpdated(telemetryTs);
+          return;
+        }
+
         let removed = false;
         for (const [id, seenTime] of [...lastSeenMap.entries()]) {
           if (localNowSec - seenTime <= 180) continue;
@@ -480,10 +565,14 @@ export function LiveAircraftProvider({
         }
       }
 
-      // Soft prune: stale, or outside both current & fetched view and missing for a while.
+      // Prune: immediately when replaceMode is true, or soft-prune stale/off-screen items otherwise.
       const toRemove: string[] = [];
       for (const [id, seenTime] of lastSeenMap.entries()) {
         if (incomingIds.has(id)) continue;
+        if (replaceMode) {
+          toRemove.push(id);
+          continue;
+        }
         const item = fleetMap.get(id);
         const age = localNowSec - seenTime;
         const isStale = age > 180;
@@ -539,7 +628,46 @@ export function LiveAircraftProvider({
     [notifyMotion, notifyFleet]
   );
 
-  const aircraftQuery = useAircraftListQuery(queryViewport, {
+  const activeQueryParams = useMemo<AircraftQueryParams>(() => {
+    if (!hasActiveFilters || !advancedFilters) {
+      return queryViewport;
+    }
+
+    const scope = advancedFilters.scope ?? "global";
+    const baseBbox = scope === "viewport" ? queryViewport : GLOBAL_BBOX;
+    const params: AircraftQueryParams = { ...baseBbox };
+
+    if (advancedFilters.search?.trim()) params.search = advancedFilters.search.trim();
+    if (advancedFilters.airline?.trim()) params.airline = advancedFilters.airline.trim();
+    if (advancedFilters.aircraft_type?.trim()) {
+      params.aircraft_type = advancedFilters.aircraft_type.trim();
+    }
+    if (advancedFilters.origin?.trim()) params.origin = advancedFilters.origin.trim();
+    if (advancedFilters.destination?.trim()) {
+      params.destination = advancedFilters.destination.trim();
+    }
+    if (advancedFilters.country?.trim()) params.country = advancedFilters.country.trim();
+    if (advancedFilters.squawk?.trim()) params.squawk = advancedFilters.squawk.trim();
+    if (advancedFilters.min_altitude !== undefined) {
+      params.min_altitude = advancedFilters.min_altitude;
+    }
+    if (advancedFilters.max_altitude !== undefined) {
+      params.max_altitude = advancedFilters.max_altitude;
+    }
+    if (advancedFilters.min_speed !== undefined) {
+      params.min_speed = advancedFilters.min_speed;
+    }
+    if (advancedFilters.max_speed !== undefined) {
+      params.max_speed = advancedFilters.max_speed;
+    }
+    if (advancedFilters.on_ground !== undefined) {
+      params.on_ground = advancedFilters.on_ground;
+    }
+
+    return params;
+  }, [hasActiveFilters, advancedFilters, queryViewport]);
+
+  const aircraftQuery = useAircraftListQuery(activeQueryParams, {
     enabled: isEffectiveActive,
     staleTime: 10000,
     refetchInterval: 10000,
@@ -548,6 +676,46 @@ export function LiveAircraftProvider({
   const refetchRef = useRef(aircraftQuery.refetch);
   refetchRef.current = aircraftQuery.refetch;
   isFetchingRef.current = aircraftQuery.isFetching;
+
+  const applyAdvancedFilters = useCallback(
+    (filters: AdvancedAircraftFilters | null) => {
+      replaceNextResponseRef.current = true;
+      setIsFilterApplying(true);
+      if (!hasActiveAdvancedFilters(filters)) {
+        setAdvancedFilters(null);
+      } else {
+        setAdvancedFilters(filters);
+      }
+      setFilterRequestNonce((n) => n + 1);
+    },
+    []
+  );
+
+  const clearAdvancedFilters = useCallback(() => {
+    replaceNextResponseRef.current = true;
+    setIsFilterApplying(false);
+    setAdvancedFilters(null);
+    setFilterRequestNonce((n) => n + 1);
+  }, []);
+
+  // Trigger a fresh backend request whenever the user submits or clears filters,
+  // and always settle isFilterApplying once that exact request finishes.
+  useEffect(() => {
+    if (filterRequestNonce === 0) return;
+    if (!activeRef.current) {
+      setIsFilterApplying(false);
+      return;
+    }
+    let cancelled = false;
+    void refetchRef.current().finally(() => {
+      if (!cancelled) {
+        setIsFilterApplying(false);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [filterRequestNonce]);
 
   // Hydrate immediately from the last known snapshot so the map is populated
   // even if the backend is waking from cold start or the initial fetch is slow.
@@ -572,10 +740,16 @@ export function LiveAircraftProvider({
     }
     const incoming = aircraftQuery.data.aircraft || [];
     const ts = aircraftQuery.data.time || Math.floor(Date.now() / 1000);
+    const shouldReplace = hasActiveFilters || replaceNextResponseRef.current;
+    replaceNextResponseRef.current = false;
+
     // Mark this queryViewport as actually fetched before pruning/merging.
-    fetchedViewportRef.current = queryViewport;
-    handleIncomingAircraft(incoming, aircraftQuery.data.cached, ts);
-    if (incoming.length > 0) {
+    fetchedViewportRef.current =
+      hasActiveFilters && (advancedFilters?.scope ?? "global") === "global"
+        ? GLOBAL_BBOX
+        : queryViewport;
+    handleIncomingAircraft(incoming, aircraftQuery.data.cached, ts, shouldReplace);
+    if (!hasActiveFilters && incoming.length > 0) {
       writeStoredFleetSnapshot(incoming, ts);
     }
   }, [
@@ -584,6 +758,8 @@ export function LiveAircraftProvider({
     aircraftQuery.isPlaceholderData,
     aircraftQuery.isError,
     queryViewport,
+    hasActiveFilters,
+    advancedFilters?.scope,
     handleIncomingAircraft,
   ]);
 
@@ -721,6 +897,10 @@ export function LiveAircraftProvider({
       getTelemetryVersion,
       refreshFleet,
       updateViewport,
+      advancedFilters,
+      hasActiveFilters,
+      applyAdvancedFilters,
+      clearAdvancedFilters,
     }),
     [
       getAircraftById,
@@ -733,6 +913,10 @@ export function LiveAircraftProvider({
       getTelemetryVersion,
       refreshFleet,
       updateViewport,
+      advancedFilters,
+      hasActiveFilters,
+      applyAdvancedFilters,
+      clearAdvancedFilters,
     ]
   );
 
@@ -744,6 +928,10 @@ export function LiveAircraftProvider({
       currentViewport,
       isLoading: aircraftQuery.isLoading,
       isFetching: aircraftQuery.isFetching,
+      isFilterApplying,
+      advancedFilters,
+      hasActiveFilters,
+      error: aircraftQuery.error ?? null,
     }),
     [
       wsStatus,
@@ -752,6 +940,10 @@ export function LiveAircraftProvider({
       currentViewport,
       aircraftQuery.isLoading,
       aircraftQuery.isFetching,
+      isFilterApplying,
+      advancedFilters,
+      hasActiveFilters,
+      aircraftQuery.error,
     ]
   );
 

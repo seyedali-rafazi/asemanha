@@ -4,11 +4,13 @@ import { useEffect, useState } from "react";
 import { useMap } from "react-map-gl/maplibre";
 import { useLiveAircraftEngine } from "../AircraftLayer/context/LiveAircraftContext";
 import { useMapLayers } from "../../context/MapLayersContext";
+import { useSpatialFilter } from "../../context/SpatialFilterContext";
 
 export default function MapAircraftBadge() {
   const { current: mapRef } = useMap();
   const { getSnapshot } = useLiveAircraftEngine();
   const { isItemVisible } = useMapLayers();
+  const { matchesSpatialFilter } = useSpatialFilter();
   const [count, setCount] = useState(0);
 
   useEffect(() => {
@@ -22,6 +24,7 @@ export default function MapAircraftBadge() {
       for (const aircraft of getSnapshot()) {
         if (
           isItemVisible("airplanes", aircraft.id) &&
+          matchesSpatialFilter(aircraft.lat, aircraft.lon) &&
           bounds.contains([aircraft.lon, aircraft.lat])
         ) {
           visible += 1;
@@ -40,7 +43,7 @@ export default function MapAircraftBadge() {
       window.clearInterval(interval);
       map.off("move", recompute);
     };
-  }, [mapRef, getSnapshot, isItemVisible]);
+  }, [mapRef, getSnapshot, isItemVisible, matchesSpatialFilter]);
 
   return (
     <Tooltip title="Aircraft in current view" placement="left" arrow>

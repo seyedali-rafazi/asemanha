@@ -1,14 +1,18 @@
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
 import type { MapStyleId } from "./mapStyles";
 
+export type MapProjection = "mercator" | "globe";
+
 export interface SettingsState {
   mapStyleId: MapStyleId;
+  mapProjection: MapProjection;
   airplaneSize: number;
   showAirplaneAltitude: boolean;
 }
 
 const initialState: SettingsState = {
   mapStyleId: "balad",
+  mapProjection: "mercator",
   airplaneSize: 32,
   showAirplaneAltitude: false,
 };
@@ -19,6 +23,9 @@ const settingsSlice = createSlice({
   reducers: {
     setMapStyleId(state, action: PayloadAction<MapStyleId>) {
       state.mapStyleId = action.payload;
+    },
+    setMapProjection(state, action: PayloadAction<MapProjection>) {
+      state.mapProjection = action.payload;
     },
     setAirplaneSize(state, action: PayloadAction<number>) {
       state.airplaneSize = action.payload;
@@ -34,6 +41,7 @@ const settingsSlice = createSlice({
 
 export const {
   setMapStyleId,
+  setMapProjection,
   setAirplaneSize,
   setShowAirplaneAltitude,
   toggleShowAirplaneAltitude,

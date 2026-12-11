@@ -1,7 +1,10 @@
 import { useEffect, useRef } from "react";
 import { useMap } from "react-map-gl/maplibre";
+import { useAuth } from "../../../../context/AuthContext";
 import { useAppSelector } from "../../../../store/hooks";
 import { getMapStyleUrl } from "../../../../store/mapStyles";
+import type { MapProjection } from "../../../../store/settingsSlice";
+import { applyMapProjection } from "../MapProjectionController/MapProjectionController";
 
 /**
  * Applies map style changes from Redux without resetting camera position.
@@ -9,8 +12,15 @@ import { getMapStyleUrl } from "../../../../store/mapStyles";
  */
 export default function MapStyleSynchronizer() {
   const { current } = useMap();
+  const { isAuthenticated } = useAuth();
   const mapStyleId = useAppSelector((state) => state.settings.mapStyleId);
+  const mapProjection = useAppSelector((state) => state.settings.mapProjection);
   const activeStyleIdRef = useRef(mapStyleId);
+
+  const effectiveProjection: MapProjection =
+    isAuthenticated && mapProjection === "globe" ? "globe" : "mercator";
+  const projectionRef = useRef<MapProjection>(effectiveProjection);
+  projectionRef.current = effectiveProjection;
 
   useEffect(() => {
     const map = current?.getMap();
@@ -21,24 +31,18 @@ export default function MapStyleSynchronizer() {
     // Mark the target style as applied immediately.
     activeStyleIdRef.current = mapStyleId;
 
+    const projection = projectionRef.current;
     const nextStyle = getMapStyleUrl(mapStyleId);
     const camera = {
       center: map.getCenter(),
       zoom: map.getZoom(),
-      bearing: 0,
-      pitch: 0,
+      bearing: projection === "globe" ? map.getBearing() : 0,
+      pitch: projection === "globe" ? map.getPitch() : 0,
     };
 
     const handleStyleLoad = () => {
-      try {
-        (map as any).setProjection?.("mercator");
-      } catch {
-        // Ignore if projection cannot be set on this style.
-      }
-
+      applyMapProjection(map, projectionRef.current);
       map.jumpTo(camera);
-      map.dragRotate.disable();
-      map.touchPitch?.disable();
 
       // Notify deck.gl overlay to refresh after projection/camera are restored.
       map.fire("ase:style-ready");

@@ -21,7 +21,9 @@ import { createAntennaRadarLayers } from "../AntennaLayer/layers/createAntennaRa
 import { useAntennaRadarHover } from "../AntennaLayer/hooks/useAntennaRadarHover";
 import type { Antenna } from "../AntennaLayer/types/Antenna";
 import { useMapLayers } from "../../context/MapLayersContext";
+import { useSpatialFilter } from "../../context/SpatialFilterContext";
 import { useStableMapCursor } from "../../hooks/useStableMapCursor";
+import { useAuth } from "../../../../context/AuthContext";
 import { useAppSelector } from "../../../../store/hooks";
 import {
   isDrawToolActive,
@@ -38,15 +40,38 @@ interface ViewportSnapshot {
   lomin: number;
   lomax: number;
   zoom: number;
+  centerLat: number;
+  centerLon: number;
   isGlobalLon: boolean;
+}
+
+const DEG2RAD = Math.PI / 180;
+
+function isOnFrontHemisphere(
+  lat: number,
+  lon: number,
+  centerLat: number,
+  centerLon: number
+): boolean {
+  const lat1 = centerLat * DEG2RAD;
+  const lat2 = lat * DEG2RAD;
+  const dLon = (lon - centerLon) * DEG2RAD;
+  const cosAngle =
+    Math.sin(lat1) * Math.sin(lat2) +
+    Math.cos(lat1) * Math.cos(lat2) * Math.cos(dLon);
+  return cosAngle > 0.02;
 }
 
 function isInViewport(
   lat: number,
   lon: number,
-  vp: ViewportSnapshot | null
+  vp: ViewportSnapshot | null,
+  isGlobe = false
 ): boolean {
   if (!vp) return true;
+  if (isGlobe && !isOnFrontHemisphere(lat, lon, vp.centerLat, vp.centerLon)) {
+    return false;
+  }
   if (lat < vp.lamin || lat > vp.lamax) return false;
   if (vp.isGlobalLon) return true;
   if (vp.lomin <= vp.lomax) {
@@ -75,6 +100,7 @@ const MapEntitiesLayer = ({ active = true }: MapEntitiesLayerProps) => {
   const { current: mapRef } = useMap();
   const { isItemVisible, selectEntity, selectedEntity, airports, antennas } =
     useMapLayers();
+  const { matchesSpatialFilter } = useSpatialFilter();
   const { tracks } = useAircraft();
   const liveAircraft = useLiveAircraftSnapshot();
   const { getTrackPath, getMotionVersion, getTelemetryVersion } =
@@ -82,9 +108,10 @@ const MapEntitiesLayer = ({ active = true }: MapEntitiesLayerProps) => {
   const motionVersion = getMotionVersion();
   const telemetryVersion = getTelemetryVersion();
   const handleHover = useStableMapCursor("map-entities");
-  const { airplaneSize, showAirplaneAltitude, mapStyleId } = useAppSelector(
-    (state) => state.settings
-  );
+  const { isAuthenticated } = useAuth();
+  const { airplaneSize, showAirplaneAltitude, mapStyleId, mapProjection } =
+    useAppSelector((state) => state.settings);
+  const isGlobe = isAuthenticated && mapProjection === "globe";
   const { activeTool } = useMapTool();
   const pickable = !isDrawToolActive(activeTool);
 
@@ -96,9 +123,11 @@ const MapEntitiesLayer = ({ active = true }: MapEntitiesLayerProps) => {
     ? MIDDLE_EAST_MOBILE_VIEW.zoom
     : MIDDLE_EAST_DESKTOP_VIEW.zoom;
   const zoom = viewport?.zoom ?? initialZoom;
-  const minStaticEntitiesZoom = isMobile
-    ? MIN_STATIC_ENTITIES_ZOOM_MOBILE
-    : MIN_STATIC_ENTITIES_ZOOM_DESKTOP;
+  const minStaticEntitiesZoom = isGlobe
+    ? 1.5
+    : isMobile
+      ? MIN_STATIC_ENTITIES_ZOOM_MOBILE
+      : MIN_STATIC_ENTITIES_ZOOM_DESKTOP;
   const showStaticEntities = active && zoom >= minStaticEntitiesZoom;
 
   const {
@@ -120,21 +149,24 @@ const MapEntitiesLayer = ({ active = true }: MapEntitiesLayerProps) => {
       const bounds = map.getBounds();
       if (!bounds) return;
       const zoom = map.getZoom();
+      const center = map.getCenter();
       const sw = bounds.getSouthWest();
       const ne = bounds.getNorthEast();
 
       const latSpan = Math.max(1, ne.lat - sw.lat);
       const lonSpan = ne.lng - sw.lng;
       const latPad = Math.min(12, latSpan * 0.25);
-      const isGlobalLon = lonSpan >= 300;
+      const isGlobalLon = lonSpan >= 300 || (isGlobe && zoom <= 3.0);
       const lonPad = isGlobalLon ? 0 : Math.min(18, Math.max(1, lonSpan) * 0.25);
 
       const next: ViewportSnapshot = {
-        lamin: Math.max(-90, sw.lat - latPad),
-        lamax: Math.min(90, ne.lat + latPad),
+        lamin: isGlobe && zoom <= 3.0 ? -90 : Math.max(-90, sw.lat - latPad),
+        lamax: isGlobe && zoom <= 3.0 ? 90 : Math.min(90, ne.lat + latPad),
         lomin: isGlobalLon ? -180 : sw.lng - lonPad,
         lomax: isGlobalLon ? 180 : ne.lng + lonPad,
         zoom,
+        centerLat: center.lat,
+        centerLon: center.lng,
         isGlobalLon,
       };
       setViewport(next);
@@ -147,20 +179,36 @@ const MapEntitiesLayer = ({ active = true }: MapEntitiesLayerProps) => {
     map.on("move", handleMove);
     map.on("moveend", handleMoveEnd);
     map.on("zoomend", handleMoveEnd);
+    map.on("ase:projection-change", handleMoveEnd);
 
     return () => {
       if (!(map as { _removed?: boolean })._removed) {
         map.off("move", handleMove);
         map.off("moveend", handleMoveEnd);
         map.off("zoomend", handleMoveEnd);
+        map.off("ase:projection-change", handleMoveEnd);
       }
     };
-  }, [mapRef]);
+  }, [mapRef, isGlobe]);
 
-  // Filter by visibility/membership only. Positions mutate in place on these objects.
+  // Filter by visibility/membership, spatial shape, and front hemisphere in globe mode.
   const visibleAirplanes = useMemo(
-    () => (active ? liveAircraft.filter((a) => isItemVisible("airplanes", a.id)) : []),
-    [active, liveAircraft, isItemVisible]
+    () =>
+      active
+        ? liveAircraft.filter((a) => {
+            if (!isItemVisible("airplanes", a.id)) return false;
+            if (!matchesSpatialFilter(a.lat, a.lon)) return false;
+            if (
+              isGlobe &&
+              viewport &&
+              !isOnFrontHemisphere(a.lat, a.lon, viewport.centerLat, viewport.centerLon)
+            ) {
+              return false;
+            }
+            return true;
+          })
+        : [],
+    [active, liveAircraft, isItemVisible, matchesSpatialFilter, isGlobe, viewport]
   );
 
   // Zoom-adaptive + viewport-culled worldwide airports (hidden when zoomed out below threshold)
@@ -177,9 +225,10 @@ const MapEntitiesLayer = ({ active = true }: MapEntitiesLayerProps) => {
     for (let i = 0; i < airports.length; i++) {
       const ap = airports[i];
       if (!isItemVisible("airports", ap.id)) continue;
+      if (!matchesSpatialFilter(ap.lat, ap.lon)) continue;
 
       const isSelected = ap.id === selectedAirportId;
-      if (!isSelected && !isInViewport(ap.lat, ap.lon, viewport)) continue;
+      if (!isSelected && !isInViewport(ap.lat, ap.lon, viewport, isGlobe)) continue;
 
       const size = ap.size ?? "medium";
       if (!isSelected) {
@@ -200,7 +249,7 @@ const MapEntitiesLayer = ({ active = true }: MapEntitiesLayerProps) => {
 
     const iconSize = zoom < 4.8 ? 22 : zoom < 6.5 ? 26 : 30;
     return { visibleAirports: list, airportLabels: labels, airportIconSize: iconSize };
-  }, [showStaticEntities, airports, isItemVisible, viewport, zoom, selectedEntity]);
+  }, [showStaticEntities, airports, isItemVisible, matchesSpatialFilter, viewport, zoom, selectedEntity]);
 
   // Zoom-adaptive + viewport-culled worldwide antennas (hidden when zoomed out below threshold)
   const { visibleAntennas, antennaIconSize } = useMemo(() => {
@@ -215,9 +264,10 @@ const MapEntitiesLayer = ({ active = true }: MapEntitiesLayerProps) => {
     for (let i = 0; i < antennas.length; i++) {
       const ant = antennas[i];
       if (!isItemVisible("antennas", ant.id)) continue;
+      if (!matchesSpatialFilter(ant.lat, ant.lon)) continue;
 
       const isPinned = ant.id === selectedAntennaId || ant.id === hoveredAntennaId;
-      if (!isPinned && !isInViewport(ant.lat, ant.lon, viewport)) continue;
+      if (!isPinned && !isInViewport(ant.lat, ant.lon, viewport, isGlobe)) continue;
 
       if (!isPinned) {
         if (zoom < 4.8 && !isPriorityAntenna(ant)) continue;
@@ -233,6 +283,7 @@ const MapEntitiesLayer = ({ active = true }: MapEntitiesLayerProps) => {
     showStaticEntities,
     antennas,
     isItemVisible,
+    matchesSpatialFilter,
     viewport,
     zoom,
     selectedEntity,
@@ -342,6 +393,7 @@ const MapEntitiesLayer = ({ active = true }: MapEntitiesLayerProps) => {
           iconSize: airplaneSize,
           showAltitude: showAirplaneAltitude,
           pickable,
+          billboard: isGlobe,
           motionVersion,
           telemetryVersion,
         })
@@ -360,6 +412,7 @@ const MapEntitiesLayer = ({ active = true }: MapEntitiesLayerProps) => {
     airplaneSize,
     showAirplaneAltitude,
     pickable,
+    isGlobe,
     motionVersion,
     telemetryVersion,
   ]);
@@ -369,7 +422,13 @@ const MapEntitiesLayer = ({ active = true }: MapEntitiesLayerProps) => {
     return [...radarHoverLayers, ...staticLayers, ...aircraftAndTrackLayers];
   }, [active, radarHoverLayers, staticLayers, aircraftAndTrackLayers]);
 
-  return <DeckGLOverlay key={mapStyleId} layers={layers} />;
+  return (
+    <DeckGLOverlay
+      key={`${mapStyleId}-${isGlobe ? "globe" : "mercator"}`}
+      isGlobe={isGlobe}
+      layers={layers}
+    />
+  );
 };
 
 export default MapEntitiesLayer;
