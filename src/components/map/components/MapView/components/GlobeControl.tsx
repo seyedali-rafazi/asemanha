@@ -1,40 +1,16 @@
 import { Box, IconButton, Tooltip, useTheme } from "@mui/material";
 import PublicIcon from "@mui/icons-material/Public";
 import LockIcon from "@mui/icons-material/Lock";
-import { useNavigate } from "react-router-dom";
-import { toast } from "sonner";
-import { useAuth } from "../../../../../context/AuthContext";
-import { useAppDispatch, useAppSelector } from "../../../../../store/hooks";
-import { setMapProjection } from "../../../../../store/settingsSlice";
+import { useGlobeProjection } from "../../../../../hooks/useGlobeProjection";
 
 const GlobeControl = () => {
   const theme = useTheme();
-  const navigate = useNavigate();
-  const dispatch = useAppDispatch();
-  const { isAuthenticated } = useAuth();
-  const mapProjection = useAppSelector((state) => state.settings.mapProjection);
-
-  const isGlobe = isAuthenticated && mapProjection === "globe";
-
-  const handleToggleGlobe = () => {
-    if (!isAuthenticated) {
-      toast.info("Please sign in to access 3D Globe view", {
-        action: {
-          label: "Sign In",
-          onClick: () => navigate("/auth"),
-        },
-      });
-      return;
-    }
-
-    dispatch(setMapProjection(isGlobe ? "mercator" : "globe"));
-  };
-
-  const tooltipTitle = !isAuthenticated
-    ? "3D Globe View (Sign in required)"
-    : isGlobe
-      ? "Switch to Flat Map"
-      : "Switch to 3D Globe";
+  const {
+    isAuthenticated,
+    isGlobeActive: isGlobe,
+    tooltip: tooltipTitle,
+    toggleGlobe: handleToggleGlobe,
+  } = useGlobeProjection();
 
   return (
     <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>

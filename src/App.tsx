@@ -22,8 +22,7 @@ import { Provider } from "react-redux";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster, toast } from "sonner";
 import { store } from "./store";
-import { useAppDispatch, useAppSelector } from "./store/hooks";
-import { setMapProjection } from "./store/settingsSlice";
+import { useGlobeProjection } from "./hooks/useGlobeProjection";
 import { queryClient } from "./services/queryClient";
 import AppShell from "./components/layout/AppShell";
 import {
@@ -164,9 +163,12 @@ function AppContent() {
   const { hasSpatialFilter, clearShape } = useSpatialFilter();
   const isAnyFilterActive = isAuthenticated && (hasActiveFilters || hasSpatialFilter);
   const navigate = useNavigate();
-  const dispatch = useAppDispatch();
-  const mapProjection = useAppSelector((state) => state.settings.mapProjection);
-  const isGlobeActive = isAuthenticated && mapProjection === "globe";
+  const {
+    isGlobeActive,
+    disabledTooltip: globeDisabledTooltip,
+    tooltip: globeTooltip,
+    toggleGlobe,
+  } = useGlobeProjection();
 
   // Clear auth-gated filters if the user signs out
   useEffect(() => {
@@ -251,27 +253,12 @@ function AppContent() {
         position: "top",
         section: "tools",
         allowedRoutes: ["/"],
-        disabledTooltip: "Globe view is only available on the Home map",
+        disabledTooltip: globeDisabledTooltip,
         active: isGlobeActive,
         locked: !isAuthenticated,
-        tooltip: !isAuthenticated
-          ? "3D Globe View (Sign in required)"
-          : isGlobeActive
-            ? "Switch to Flat Map"
-            : "Switch to 3D Globe",
+        tooltip: globeTooltip,
         icon: <PublicIcon />,
-        onClick: () => {
-          if (!isAuthenticated) {
-            toast.info("Please sign in to access 3D Globe view", {
-              action: {
-                label: "Sign In",
-                onClick: () => navigate("/auth"),
-              },
-            });
-            return;
-          }
-          dispatch(setMapProjection(isGlobeActive ? "mercator" : "globe"));
-        },
+        onClick: toggleGlobe,
       },
       {
         id: "auth",
@@ -313,7 +300,16 @@ function AppContent() {
         icon: <Settings />,
       },
     ];
-  }, [dispatch, isAnyFilterActive, isAuthenticated, isGlobeActive, navigate, user]);
+  }, [
+    globeDisabledTooltip,
+    globeTooltip,
+    isAnyFilterActive,
+    isAuthenticated,
+    isGlobeActive,
+    navigate,
+    toggleGlobe,
+    user,
+  ]);
 
   return (
     <SidebarProvider config={sidebarConfig}>

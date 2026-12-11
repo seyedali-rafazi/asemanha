@@ -72,7 +72,8 @@ export default function MapProjectionController() {
   const effectiveProjection: MapProjection =
     isAuthenticated && mapProjection === "globe" ? "globe" : "mercator";
 
-  const prevProjectionRef = useRef<MapProjection>(effectiveProjection);
+  const prevProjectionRef = useRef<MapProjection | null>(null);
+  const pendingInitialGlobeZoomRef = useRef<boolean>(false);
 
   // Automatically reset Redux projection if the user signs out while in globe mode.
   useEffect(() => {
@@ -85,41 +86,52 @@ export default function MapProjectionController() {
     const map = current?.getMap();
     if (!map) return;
 
-    const apply = () => {
-      applyMapProjection(map, effectiveProjection);
-    };
-
-    const projectionChanged = prevProjectionRef.current !== effectiveProjection;
+    const prevProjection = prevProjectionRef.current;
+    const isInitialMount = prevProjection === null;
+    const projectionChanged = !isInitialMount && prevProjection !== effectiveProjection;
     prevProjectionRef.current = effectiveProjection;
 
-    if (map.isStyleLoaded()) {
-      apply();
-    }
+    const applyAndSync = (animateZoom: boolean) => {
+      applyMapProjection(map, effectiveProjection);
 
-    if (projectionChanged) {
-      if (effectiveProjection === "globe") {
-        const currentZoom = map.getZoom();
-        if (currentZoom > 3.2) {
-          map.easeTo({ zoom: 2.2, duration: 900 });
+      if (animateZoom) {
+        if (effectiveProjection === "globe") {
+          const currentZoom = map.getZoom();
+          if (currentZoom > 3.2) {
+            map.easeTo({ zoom: 2.2, duration: 900 });
+          }
+        } else {
+          const currentZoom = map.getZoom();
+          map.easeTo({
+            pitch: 0,
+            bearing: 0,
+            zoom: currentZoom < 2.8 ? 4 : currentZoom,
+            duration: 600,
+          });
         }
-      } else {
-        const currentZoom = map.getZoom();
-        map.easeTo({
-          pitch: 0,
-          bearing: 0,
-          zoom: currentZoom < 2.8 ? 4 : currentZoom,
-          duration: 600,
-        });
       }
 
-      // Notify DeckGLOverlay so it can re-sync view & culling for the new projection.
+      // Notify DeckGLOverlay & MapViewportSync so they re-sync view & culling for the projection.
       map.fire("ase:projection-change");
+    };
+
+    const handleStyleLoad = () => {
+      const shouldZoom = pendingInitialGlobeZoomRef.current && effectiveProjection === "globe";
+      pendingInitialGlobeZoomRef.current = false;
+      applyAndSync(shouldZoom);
+    };
+
+    if (map.isStyleLoaded()) {
+      pendingInitialGlobeZoomRef.current = false;
+      applyAndSync(projectionChanged || (isInitialMount && effectiveProjection === "globe"));
+    } else if (isInitialMount && effectiveProjection === "globe") {
+      pendingInitialGlobeZoomRef.current = true;
     }
 
-    map.on("style.load", apply);
+    map.on("style.load", handleStyleLoad);
 
     return () => {
-      map.off("style.load", apply);
+      map.off("style.load", handleStyleLoad);
     };
   }, [current, effectiveProjection]);
 
