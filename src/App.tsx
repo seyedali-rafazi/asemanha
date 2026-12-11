@@ -12,10 +12,10 @@ import {
 import {
   Avatar,
   Box,
-  CircularProgress,
   createTheme,
   CssBaseline,
   ThemeProvider,
+  keyframes,
 } from "@mui/material";
 import { BrowserRouter, Route, Routes, useNavigate } from "react-router-dom";
 import { Provider } from "react-redux";
@@ -57,9 +57,17 @@ const AircraftListPage = lazy(() => import("./pages/Aircraft/AircraftListPage"))
 const AircraftDetailPage = lazy(() => import("./pages/Aircraft/AircraftDetailPage"));
 const AuthPage = lazy(() => import("./pages/Auth/AuthPage"));
 
+const spinOrbit = keyframes`
+  to {
+    transform: rotate(360deg);
+  }
+`;
+
 function LazyFallback({ fullHeight = false }: { fullHeight?: boolean }) {
   return (
     <Box
+      role="status"
+      aria-label="Loading"
       sx={{
         display: "flex",
         alignItems: "center",
@@ -68,7 +76,46 @@ function LazyFallback({ fullHeight = false }: { fullHeight?: boolean }) {
         height: fullHeight ? "100%" : 120,
       }}
     >
-      <CircularProgress size={24} />
+      <Box
+        sx={{
+          position: "relative",
+          width: 28,
+          height: 28,
+          display: "grid",
+          placeItems: "center",
+        }}
+      >
+        <Box
+          component="svg"
+          viewBox="0 0 32 32"
+          fill="none"
+          sx={{
+            width: 28,
+            height: 28,
+            animation: `${spinOrbit} 0.9s linear infinite`,
+            "@media (prefers-reduced-motion: reduce)": {
+              animation: "none",
+            },
+          }}
+        >
+          <circle
+            cx="16"
+            cy="16"
+            r="13"
+            stroke="rgba(255, 255, 255, 0.08)"
+            strokeWidth="2"
+          />
+          <circle
+            cx="16"
+            cy="16"
+            r="13"
+            stroke="#38bdf8"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeDasharray="24 60"
+          />
+        </Box>
+      </Box>
     </Box>
   );
 }

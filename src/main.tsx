@@ -20,7 +20,7 @@ window.addEventListener('vite:preloadError', (event) => {
   }
 })
 
-const LOADER_MIN_MS = 1200
+const LOADER_MIN_MS = 750
 const loaderStart = performance.now()
 
 createRoot(document.getElementById('root')!).render(

@@ -60,303 +60,288 @@
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        gap: 28px;
         overflow: hidden;
-        background: radial-gradient(
-          ellipse at 50% 35%,
-          #16202c 0%,
-          #0f1113 62%
-        );
-        font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-        transition: opacity 0.5s ease;
+        background: #0b0d12;
+        font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI",
+          Roboto, sans-serif;
+        -webkit-font-smoothing: antialiased;
+        transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+          transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
       }
       #app-loading.app-loading--hidden {
         opacity: 0;
+        transform: scale(1.015);
         pointer-events: none;
       }
 
-      /* --- map graticule backdrop --- */
+      /* Subtle ambient top glow */
       #app-loading::before {
-        content: "";
-        position: absolute;
-        inset: -60px;
-        background-image: linear-gradient(
-            rgba(66, 165, 245, 0.05) 1px,
-            transparent 1px
-          ),
-          linear-gradient(90deg, rgba(66, 165, 245, 0.05) 1px, transparent 1px);
-        background-size: 56px 56px;
-        animation: app-loading-grid 14s linear infinite;
-      }
-      #app-loading::after {
         content: "";
         position: absolute;
         inset: 0;
         background: radial-gradient(
-          ellipse at 50% 50%,
-          transparent 30%,
-          rgba(15, 17, 19, 0.9) 100%
+            620px circle at 50% 42%,
+            rgba(56, 189, 248, 0.09) 0%,
+            rgba(25, 118, 210, 0.04) 40%,
+            transparent 72%
+          );
+        pointer-events: none;
+      }
+
+      /* Refined static dot-matrix texture masked to center */
+      #app-loading::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background-image: radial-gradient(
+          rgba(255, 255, 255, 0.07) 1px,
+          transparent 1px
+        );
+        background-size: 24px 24px;
+        -webkit-mask-image: radial-gradient(
+          ellipse 52% 48% at 50% 46%,
+          black 0%,
+          transparent 100%
+        );
+        mask-image: radial-gradient(
+          ellipse 52% 48% at 50% 46%,
+          black 0%,
+          transparent 100%
         );
         pointer-events: none;
       }
-      @keyframes app-loading-grid {
-        from {
-          transform: translate(0, 0);
-        }
-        to {
-          transform: translate(56px, 56px);
-        }
-      }
 
-      #app-loading > * {
+      .app-loading__card {
         position: relative;
         z-index: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 24px;
+        padding: 24px;
+        animation: app-loading-enter 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+      }
+      @keyframes app-loading-enter {
+        from {
+          opacity: 0;
+          transform: translateY(8px) scale(0.98);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0) scale(1);
+        }
       }
 
-      /* --- radar scope --- */
-      .app-loading__radar {
+      /* --- Orbital logo emblem --- */
+      .app-loading__emblem {
         position: relative;
-        width: 168px;
-        height: 168px;
+        width: 112px;
+        height: 112px;
+        display: grid;
+        place-items: center;
+      }
+      .app-loading__aura {
+        position: absolute;
+        inset: 8px;
         border-radius: 50%;
-        border: 1px solid rgba(66, 165, 245, 0.35);
         background: radial-gradient(
           circle,
-          rgba(25, 118, 210, 0.1) 0%,
-          rgba(25, 118, 210, 0.03) 55%,
+          rgba(56, 189, 248, 0.24) 0%,
+          rgba(25, 118, 210, 0.08) 55%,
           transparent 75%
         );
-        box-shadow: 0 0 50px rgba(25, 118, 210, 0.18),
-          inset 0 0 30px rgba(25, 118, 210, 0.08);
+        filter: blur(14px);
+        animation: app-loading-breathe 3.2s ease-in-out infinite;
       }
-      .app-loading__ring {
+      @keyframes app-loading-breathe {
+        0%,
+        100% {
+          opacity: 0.6;
+          transform: scale(0.94);
+        }
+        50% {
+          opacity: 1;
+          transform: scale(1.06);
+        }
+      }
+
+      .app-loading__orbit {
         position: absolute;
-        border-radius: 50%;
-        border: 1px solid rgba(66, 165, 245, 0.18);
+        inset: 0;
+        width: 112px;
+        height: 112px;
+        animation: app-loading-spin 1.8s linear infinite;
       }
-      .app-loading__ring--1 {
-        inset: 21px;
-      }
-      .app-loading__ring--2 {
-        inset: 42px;
-      }
-      .app-loading__ring--3 {
-        inset: 63px;
-        border-color: rgba(66, 165, 245, 0.26);
-      }
-      .app-loading__crosshair-h,
-      .app-loading__crosshair-v {
-        position: absolute;
-        background: rgba(66, 165, 245, 0.14);
-      }
-      .app-loading__crosshair-h {
-        left: 4px;
-        right: 4px;
-        top: 50%;
-        height: 1px;
-      }
-      .app-loading__crosshair-v {
-        top: 4px;
-        bottom: 4px;
-        left: 50%;
-        width: 1px;
-      }
-      .app-loading__sweep {
-        position: absolute;
-        inset: 2px;
-        border-radius: 50%;
-        background: conic-gradient(
-          from 0deg,
-          rgba(66, 165, 245, 0.45) 0deg,
-          rgba(66, 165, 245, 0.12) 42deg,
-          transparent 70deg,
-          transparent 360deg
-        );
-        -webkit-mask: radial-gradient(circle, black 98%, transparent 100%);
-        mask: radial-gradient(circle, black 98%, transparent 100%);
-        animation: app-loading-sweep 2.6s linear infinite;
-      }
-      @keyframes app-loading-sweep {
+      @keyframes app-loading-spin {
         to {
           transform: rotate(360deg);
         }
       }
 
-      /* --- aircraft contacts (blips) --- */
-      .app-loading__blip {
-        position: absolute;
-        width: 6px;
-        height: 6px;
+      .app-loading__logo-shell {
+        position: relative;
+        width: 82px;
+        height: 82px;
         border-radius: 50%;
-        background: #42a5f5;
-        box-shadow: 0 0 8px rgba(66, 165, 245, 0.9);
-        opacity: 0;
-        animation: app-loading-blip 2.6s ease-out infinite;
+        padding: 3px;
+        background: linear-gradient(
+          145deg,
+          rgba(255, 255, 255, 0.14),
+          rgba(255, 255, 255, 0.03)
+        );
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55),
+          0 0 0 1px rgba(255, 255, 255, 0.06);
       }
-      .app-loading__blip--1 {
-        top: 26%;
-        left: 64%;
-        animation-delay: 0.45s;
-      }
-      .app-loading__blip--2 {
-        top: 68%;
-        left: 30%;
-        animation-delay: 1.65s;
-      }
-      .app-loading__blip--3 {
-        top: 44%;
-        left: 20%;
-        width: 4px;
-        height: 4px;
-        animation-delay: 2.15s;
-      }
-      @keyframes app-loading-blip {
-        0% {
-          opacity: 0;
-          transform: scale(0.4);
-        }
-        8% {
-          opacity: 1;
-          transform: scale(1.25);
-        }
-        45% {
-          opacity: 0.55;
-          transform: scale(1);
-        }
-        100% {
-          opacity: 0;
-          transform: scale(0.85);
-        }
-      }
-
-      /* --- center logo --- */
       .app-loading__logo {
-        position: absolute;
-        top: 50%;
-        left: 50%;
-        width: 112px;
-        height: 112px;
-        margin: -56px 0 0 -56px;
+        width: 100%;
+        height: 100%;
         border-radius: 50%;
-        object-fit: contain;
+        object-fit: cover;
+        display: block;
         background: #071022;
-        border: 1.5px solid rgba(66, 165, 245, 0.45);
-        box-shadow: 0 0 24px rgba(25, 118, 210, 0.45);
-        animation: app-loading-hover 3.2s ease-in-out infinite;
-      }
-      @keyframes app-loading-hover {
-        0%,
-        100% {
-          transform: translateY(0) scale(1);
-        }
-        50% {
-          transform: translateY(-3px) scale(1.02);
-        }
       }
 
-      /* --- wordmark --- */
+      /* --- Typography --- */
       .app-loading__brand {
         display: flex;
         flex-direction: column;
         align-items: center;
-        gap: 8px;
+        gap: 4px;
       }
       .app-loading__title {
-        font-size: 19px;
+        font-size: 20px;
         font-weight: 600;
-        letter-spacing: 9px;
-        margin-right: -9px;
-        text-transform: uppercase;
-        background: linear-gradient(
-          100deg,
-          rgba(255, 255, 255, 0.92) 35%,
-          #42a5f5 50%,
-          rgba(255, 255, 255, 0.92) 65%
-        );
-        background-size: 220% 100%;
-        -webkit-background-clip: text;
-        background-clip: text;
-        color: transparent;
-        animation: app-loading-shine 3s linear infinite;
-      }
-      @keyframes app-loading-shine {
-        from {
-          background-position: 220% 0;
-        }
-        to {
-          background-position: -120% 0;
-        }
+        letter-spacing: -0.015em;
+        color: rgba(248, 250, 252, 0.96);
+        line-height: 1.2;
       }
       .app-loading__subtitle {
-        font-size: 10px;
-        letter-spacing: 4px;
-        margin-right: -4px;
-        text-transform: uppercase;
-        color: rgba(255, 255, 255, 0.38);
+        font-size: 12px;
+        font-weight: 400;
+        letter-spacing: 0.04em;
+        color: rgba(148, 163, 184, 0.72);
       }
 
-      /* --- progress --- */
+      /* --- Progress & status --- */
+      .app-loading__meter {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 14px;
+        width: 210px;
+      }
       .app-loading__progress {
-        width: 220px;
-        height: 3px;
-        border-radius: 99px;
+        position: relative;
+        width: 100%;
+        height: 2px;
+        border-radius: 999px;
         overflow: hidden;
         background: rgba(255, 255, 255, 0.08);
       }
       .app-loading__progress-bar {
-        height: 100%;
-        width: 40%;
-        border-radius: 99px;
-        background: linear-gradient(90deg, #1976d2, #42a5f5);
-        box-shadow: 0 0 10px rgba(66, 165, 245, 0.7);
-        animation: app-loading-progress 1.4s cubic-bezier(0.4, 0, 0.2, 1)
+        position: absolute;
+        inset: 0 auto 0 0;
+        width: 45%;
+        border-radius: 999px;
+        background: linear-gradient(
+          90deg,
+          transparent 0%,
+          #1976d2 30%,
+          #38bdf8 75%,
+          #e0f2fe 100%
+        );
+        animation: app-loading-progress 1.45s cubic-bezier(0.65, 0, 0.35, 1)
           infinite;
       }
       @keyframes app-loading-progress {
         0% {
-          transform: translateX(-110%);
-        }
-        60% {
-          transform: translateX(160%);
+          transform: translateX(-120%);
         }
         100% {
-          transform: translateX(280%);
+          transform: translateX(320%);
+        }
+      }
+
+      .app-loading__status-row {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 20px;
+      }
+      .app-loading__dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: #38bdf8;
+        box-shadow: 0 0 8px rgba(56, 189, 248, 0.75);
+        animation: app-loading-pulse 1.6s ease-in-out infinite;
+        flex-shrink: 0;
+      }
+      @keyframes app-loading-pulse {
+        0%,
+        100% {
+          opacity: 0.45;
+          transform: scale(0.85);
+        }
+        50% {
+          opacity: 1;
+          transform: scale(1.1);
         }
       }
 
       .app-loading__status {
-        min-height: 16px;
-        color: rgba(255, 255, 255, 0.55);
-        font-size: 12px;
-        letter-spacing: 2px;
-        text-transform: uppercase;
-        transition: opacity 0.3s ease;
+        color: rgba(203, 213, 225, 0.72);
+        font-size: 12.5px;
+        font-weight: 400;
+        letter-spacing: 0.01em;
+        transition: opacity 0.24s ease, transform 0.24s ease;
       }
       .app-loading__status--fade {
         opacity: 0;
+        transform: translateY(-3px);
       }
+
       .app-loading__retry {
         display: none;
-        margin-top: 4px;
-        padding: 8px 18px;
-        border-radius: 999px;
-        border: 1px solid rgba(66, 165, 245, 0.55);
-        background: rgba(25, 118, 210, 0.22);
-        color: #e3f2fd;
-        font-size: 12px;
-        letter-spacing: 1px;
-        text-transform: uppercase;
+        margin-top: 2px;
+        padding: 8px 16px;
+        border-radius: 10px;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        background: rgba(255, 255, 255, 0.05);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        color: rgba(248, 250, 252, 0.92);
+        font-size: 12.5px;
+        font-weight: 500;
         cursor: pointer;
-        transition: background 0.2s ease, border-color 0.2s ease;
+        transition: background 0.2s ease, border-color 0.2s ease,
+          transform 0.15s ease;
       }
       .app-loading__retry:hover {
-        background: rgba(25, 118, 210, 0.42);
-        border-color: rgba(66, 165, 245, 0.9);
+        background: rgba(56, 189, 248, 0.14);
+        border-color: rgba(56, 189, 248, 0.4);
+      }
+      .app-loading__retry:active {
+        transform: scale(0.98);
       }
       .app-loading__retry--visible {
         display: inline-flex;
         align-items: center;
-        gap: 6px;
+        gap: 7px;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .app-loading__card,
+        .app-loading__aura,
+        .app-loading__orbit,
+        .app-loading__progress-bar,
+        .app-loading__dot {
+          animation: none;
+        }
+        .app-loading__progress-bar {
+          width: 100%;
+          opacity: 0.45;
+        }
       }
     </style>
   </head>
@@ -369,43 +354,102 @@
       </p>
     </noscript>
     <div id="root"></div>
-    <div id="app-loading">
-      <div class="app-loading__radar">
-        <div class="app-loading__ring app-loading__ring--1"></div>
-        <div class="app-loading__ring app-loading__ring--2"></div>
-        <div class="app-loading__ring app-loading__ring--3"></div>
-        <div class="app-loading__crosshair-h"></div>
-        <div class="app-loading__crosshair-v"></div>
-        <div class="app-loading__sweep"></div>
-        <div class="app-loading__blip app-loading__blip--1"></div>
-        <div class="app-loading__blip app-loading__blip--2"></div>
-        <div class="app-loading__blip app-loading__blip--3"></div>
-        <img
-          class="app-loading__logo"
-          src="/Asemanyar-logo.png"
-          alt="Asemanyar Logo"
-        />
-      </div>
+    <div
+      id="app-loading"
+      role="status"
+      aria-live="polite"
+      aria-label="Loading Asemanyar"
+    >
+      <div class="app-loading__card">
+        <div class="app-loading__emblem">
+          <div class="app-loading__aura" aria-hidden="true"></div>
+          <svg
+            class="app-loading__orbit"
+            viewBox="0 0 112 112"
+            fill="none"
+            aria-hidden="true"
+          >
+            <defs>
+              <linearGradient
+                id="ase-orbit-grad"
+                x1="50%"
+                y1="0%"
+                x2="100%"
+                y2="50%"
+              >
+                <stop offset="0%" stop-color="#38bdf8" stop-opacity="0" />
+                <stop offset="55%" stop-color="#1976d2" stop-opacity="0.7" />
+                <stop offset="100%" stop-color="#7dd3fc" stop-opacity="1" />
+              </linearGradient>
+            </defs>
+            <circle
+              cx="56"
+              cy="56"
+              r="53"
+              stroke="rgba(255, 255, 255, 0.06)"
+              stroke-width="1.25"
+            />
+            <circle
+              cx="56"
+              cy="56"
+              r="53"
+              stroke="url(#ase-orbit-grad)"
+              stroke-width="1.75"
+              stroke-linecap="round"
+              stroke-dasharray="83 250"
+              transform="rotate(-90 56 56)"
+            />
+            <circle cx="109" cy="56" r="2.2" fill="#e0f2fe" />
+          </svg>
+          <div class="app-loading__logo-shell">
+            <img
+              class="app-loading__logo"
+              src="/Asemanyar-logo.png"
+              alt="Asemanyar"
+            />
+          </div>
+        </div>
 
-      <div class="app-loading__brand">
-        <div class="app-loading__title">Asemanyar</div>
-        <div class="app-loading__subtitle">Flight Tracking</div>
-      </div>
+        <div class="app-loading__brand">
+          <div class="app-loading__title">Asemanyar</div>
+          <div class="app-loading__subtitle">Live Airspace &amp; Flight Tracking</div>
+        </div>
 
-      <div class="app-loading__progress">
-        <div class="app-loading__progress-bar"></div>
+        <div class="app-loading__meter">
+          <div class="app-loading__progress" aria-hidden="true">
+            <div class="app-loading__progress-bar"></div>
+          </div>
+          <div class="app-loading__status-row">
+            <span class="app-loading__dot" aria-hidden="true"></span>
+            <span class="app-loading__status" id="app-loading-status">
+              Initializing map engine
+            </span>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          class="app-loading__retry"
+          id="app-loading-retry"
+          onclick="window.location.reload()"
+        >
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+            <polyline points="21 3 21 9 15 9" />
+          </svg>
+          Retry connection
+        </button>
       </div>
-      <div class="app-loading__status" id="app-loading-status">
-        Initializing map engine
-      </div>
-      <button
-        type="button"
-        class="app-loading__retry"
-        id="app-loading-retry"
-        onclick="window.location.reload()"
-      >
-        Retry connection
-      </button>
     </div>
 
     <script>
