@@ -7,6 +7,9 @@ import {
 } from "@mui/icons-material";
 import { Box, Chip, Stack, Typography } from "@mui/material";
 import { memo, useCallback } from "react";
+import { useTranslation } from "react-i18next";
+import { formatNumber } from "../../../i18n/formatters";
+import { useLanguage } from "../../../i18n/LanguageContext";
 import { useNavigate } from "react-router-dom";
 import type { Aircraft } from "../../Home/components/AircraftLayer/types/Aircraft";
 import AircraftThumb from "../../Home/components/AircraftLayer/components/AircraftThumb";
@@ -16,6 +19,8 @@ interface AircraftCardProps {
 }
 
 function AircraftCard({ aircraft }: AircraftCardProps) {
+  const { t } = useTranslation();
+  const { language } = useLanguage();
   const navigate = useNavigate();
 
   const handleClick = useCallback(() => {
@@ -114,13 +119,13 @@ function AircraftCard({ aircraft }: AircraftCardProps) {
         <Stack direction="row" spacing={0.75}>
           <Chip
             icon={<Terrain sx={{ fontSize: "14px !important", color: "rgba(255,255,255,0.7) !important" }} />}
-            label={`${(aircraft.altitude_ft ?? 0).toLocaleString()} ft`}
+            label={`${formatNumber(aircraft.altitude_ft ?? 0, language)} ${t("common.ft")}`}
             size="small"
             sx={{ height: 24, fontSize: "0.7rem", bgcolor: "rgba(255,255,255,0.08)", color: "rgba(255,255,255,0.88)" }}
           />
           <Chip
             icon={<Speed sx={{ fontSize: "14px !important", color: "rgba(255,255,255,0.7) !important" }} />}
-            label={`${aircraft.speed_kts} kts`}
+            label={`${formatNumber(aircraft.speed_kts, language)} ${t("common.kts")}`}
             size="small"
             sx={{ height: 24, fontSize: "0.7rem", bgcolor: "rgba(255,255,255,0.08)", color: "rgba(255,255,255,0.88)" }}
           />

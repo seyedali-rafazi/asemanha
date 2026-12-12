@@ -2,9 +2,11 @@ import { Box, Tooltip, IconButton, useTheme } from "@mui/material";
 import FullscreenIcon from "@mui/icons-material/Fullscreen";
 import FullscreenExitIcon from "@mui/icons-material/FullscreenExit";
 import { useState, useEffect } from "react";
+import { useTranslation } from "react-i18next";
 import { useMap } from "react-map-gl/maplibre";
 
 const FullscreenControl = () => {
+  const { t } = useTranslation();
   const theme = useTheme();
   const [isFullscreen, setIsFullscreen] = useState(false);
 
@@ -46,7 +48,7 @@ const FullscreenControl = () => {
   return (
     <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
       <Tooltip
-        title={isFullscreen ? "Exit Fullscreen" : "Enter Fullscreen"}
+        title={isFullscreen ? t("mapTools.exitFullscreen") : t("mapTools.enterFullscreen")}
         placement="left"
         arrow
       >

@@ -1,4 +1,5 @@
 import { useCallback } from "react";
+import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { useAuth } from "../context/AuthContext";
@@ -12,6 +13,7 @@ export const GLOBE_DISABLED_TOOLTIP = "Globe view is only available on the Home 
  * Keeps the Sidebar Globe button, Settings panel, and map controls in complete sync.
  */
 export function useGlobeProjection() {
+  const { t } = useTranslation();
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const location = useLocation();
@@ -21,15 +23,16 @@ export function useGlobeProjection() {
   const isHomeRoute = location.pathname === "/";
   const isGlobeActive = isAuthenticated && mapProjection === "globe";
   const effectiveProjection: MapProjection = isGlobeActive ? "globe" : "mercator";
+  const disabledTooltip = t("sidebar.items.globeDisabled");
 
   const promptSignIn = useCallback(() => {
-    toast.info("Please sign in to access 3D Globe view", {
+    toast.info(t("sidebar.items.globeSignInToast"), {
       action: {
-        label: "Sign In",
+        label: t("common.signIn"),
         onClick: () => navigate("/auth"),
       },
     });
-  }, [navigate]);
+  }, [navigate, t]);
 
   const setProjection = useCallback(
     (next: MapProjection) => {
@@ -53,19 +56,19 @@ export function useGlobeProjection() {
   }, [dispatch, isAuthenticated, isGlobeActive, isHomeRoute, promptSignIn]);
 
   const tooltip = !isHomeRoute
-    ? GLOBE_DISABLED_TOOLTIP
+    ? disabledTooltip
     : !isAuthenticated
-      ? "3D Globe View (Sign in required)"
+      ? t("sidebar.items.globeLockedTooltip")
       : isGlobeActive
-        ? "Switch to Flat Map"
-        : "Switch to 3D Globe";
+        ? t("sidebar.items.globeSwitchToFlat")
+        : t("sidebar.items.globeSwitchTo3D");
 
   return {
     isHomeRoute,
     isAuthenticated,
     isGlobeActive,
     effectiveProjection,
-    disabledTooltip: GLOBE_DISABLED_TOOLTIP,
+    disabledTooltip,
     tooltip,
     setProjection,
     toggleGlobe,

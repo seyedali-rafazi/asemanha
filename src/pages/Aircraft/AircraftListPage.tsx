@@ -21,6 +21,9 @@ import {
 } from "@mui/material";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { memo, useCallback, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { formatNumber, formatTime } from "../../i18n/formatters";
+import { useLanguage } from "../../i18n/LanguageContext";
 import { useAircraftListQuery, useFleetStatsQuery } from "../../hooks/useAircraftQueries";
 import { useLiveAircraftEngine } from "../Home/components/AircraftLayer/context/LiveAircraftContext";
 import AircraftCard from "./components/AircraftCard";
@@ -37,6 +40,8 @@ import {
 } from "./utils/aircraftFilters";
 
 function AircraftListPage() {
+  const { t } = useTranslation();
+  const { language } = useLanguage();
   const [filters, setFilters] = useState<AircraftFilters>(DEFAULT_FILTERS);
   const [sortField, setSortField] = useState<SortField>("callsign");
   const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
@@ -206,15 +211,15 @@ function AircraftListPage() {
                   fontWeight={800}
                   sx={{ color: "rgba(255,255,255,0.92)" }}
                 >
-                  Fleet Overview
+                  {t("fleet.title")}
                 </Typography>
                 <Chip
                   label={
                     loading && allAircraft.length === 0
-                      ? "Loading..."
+                      ? t("common.loading")
                       : isCached
-                      ? "AirLabs Cache"
-                      : "Live AirLabs ADS-B"
+                      ? t("fleet.airlabsCache")
+                      : t("fleet.liveAdsb")
                   }
                   size="small"
                   sx={{
@@ -235,15 +240,15 @@ function AircraftListPage() {
               </Stack>
               <Typography variant="body2" color="text.secondary">
                 {loading && allAircraft.length === 0
-                  ? "Connecting to backend flight telemetry..."
+                  ? t("fleet.connecting")
                   : lastSync
-                  ? `Last updated at ${lastSync.toLocaleTimeString()}`
-                  : "Live ADS-B real-time flight telemetry"}
+                  ? t("fleet.lastUpdated", { time: formatTime(lastSync, language) })
+                  : t("fleet.liveTelemetrySubtitle")}
               </Typography>
             </Box>
           </Stack>
 
-          <Tooltip title="Refresh live telemetry from backend">
+          <Tooltip title={t("fleet.refreshTooltip")}>
             <span>
               <IconButton
                 onClick={handleRefresh}
@@ -279,7 +284,7 @@ function AircraftListPage() {
               <Stack direction="row" alignItems="center" spacing={1}>
                 <FlightTakeoff sx={{ color: "primary.main", fontSize: 18 }} />
                 <Typography variant="caption" color="text.secondary">
-                  Total Fleet
+                  {t("fleet.totalFleet")}
                 </Typography>
               </Stack>
               {loading && allAircraft.length === 0 ? (
@@ -295,7 +300,7 @@ function AircraftListPage() {
                   fontWeight={700}
                   sx={{ mt: 0.5, color: "rgba(255,255,255,0.92)" }}
                 >
-                  {metrics.total.toLocaleString()}
+                  {formatNumber(metrics.total, language)}
                 </Typography>
               )}
             </Box>
@@ -313,7 +318,7 @@ function AircraftListPage() {
               <Stack direction="row" alignItems="center" spacing={1}>
                 <FlightTakeoff sx={{ color: "#4ade80", fontSize: 18 }} />
                 <Typography variant="caption" color="text.secondary">
-                  Airborne
+                  {t("fleet.airborne")}
                 </Typography>
               </Stack>
               {loading && allAircraft.length === 0 ? (
@@ -329,7 +334,7 @@ function AircraftListPage() {
                   fontWeight={700}
                   sx={{ mt: 0.5, color: "#4ade80" }}
                 >
-                  {metrics.airborne.toLocaleString()}
+                  {formatNumber(metrics.airborne, language)}
                 </Typography>
               )}
             </Box>
@@ -347,7 +352,7 @@ function AircraftListPage() {
               <Stack direction="row" alignItems="center" spacing={1}>
                 <FlightLand sx={{ color: "#facc15", fontSize: 18 }} />
                 <Typography variant="caption" color="text.secondary">
-                  On Ground
+                  {t("fleet.onGround")}
                 </Typography>
               </Stack>
               {loading && allAircraft.length === 0 ? (
@@ -363,7 +368,7 @@ function AircraftListPage() {
                   fontWeight={700}
                   sx={{ mt: 0.5, color: "rgba(255,255,255,0.92)" }}
                 >
-                  {metrics.onGround.toLocaleString()}
+                  {formatNumber(metrics.onGround, language)}
                 </Typography>
               )}
             </Box>
@@ -381,7 +386,7 @@ function AircraftListPage() {
               <Stack direction="row" alignItems="center" spacing={1}>
                 <Terrain sx={{ color: "primary.light", fontSize: 18 }} />
                 <Typography variant="caption" color="text.secondary">
-                  Avg Altitude
+                  {t("fleet.avgAltitude")}
                 </Typography>
               </Stack>
               {loading && allAircraft.length === 0 ? (
@@ -398,7 +403,7 @@ function AircraftListPage() {
                   sx={{ mt: 0.5, color: "rgba(255,255,255,0.92)" }}
                 >
                   {metrics.avgAltitude > 0
-                    ? `${metrics.avgAltitude.toLocaleString()} ft`
+                    ? `${formatNumber(metrics.avgAltitude, language)} ${t("common.ft")}`
                     : "—"}
                 </Typography>
               )}
@@ -417,7 +422,7 @@ function AircraftListPage() {
               <Stack direction="row" alignItems="center" spacing={1}>
                 <Speed sx={{ color: "primary.light", fontSize: 18 }} />
                 <Typography variant="caption" color="text.secondary">
-                  Avg Speed
+                  {t("fleet.avgSpeed")}
                 </Typography>
               </Stack>
               {loading && allAircraft.length === 0 ? (
@@ -434,7 +439,7 @@ function AircraftListPage() {
                   sx={{ mt: 0.5, color: "rgba(255,255,255,0.92)" }}
                 >
                   {metrics.avgSpeed > 0
-                    ? `${metrics.avgSpeed} kts`
+                    ? `${formatNumber(metrics.avgSpeed, language)} ${t("common.kts")}`
                     : "—"}
                 </Typography>
               )}
@@ -472,10 +477,10 @@ function AircraftListPage() {
               sx={{ fontSize: 48, color: "text.secondary", mb: 2, opacity: 0.4 }}
             />
             <Typography variant="h6" color="text.secondary">
-              No live aircraft match your filters
+              {t("fleet.noMatchTitle")}
             </Typography>
             <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-              Try adjusting search or filter criteria
+              {t("fleet.noMatchSubtitle")}
             </Typography>
           </Box>
         ) : (

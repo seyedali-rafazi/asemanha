@@ -1,6 +1,9 @@
 import { Box, Typography } from "@mui/material";
+import { formatDigits } from "../../../../../i18n/formatters";
+import { useLanguage } from "../../../../../i18n/LanguageContext";
 
 const LatCoordinate = ({ coords }) => {
+  const { language } = useLanguage();
   return (
     <>
       <Typography
@@ -21,7 +24,7 @@ const LatCoordinate = ({ coords }) => {
             fontSize: "10px",
           }}
         >
-          {coords ? coords.lat : "-"}
+          {coords ? formatDigits(coords.lat, language) : "-"}
         </Typography>
       </Box>
     </>

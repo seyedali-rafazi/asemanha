@@ -10,9 +10,11 @@ import {
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import RemoveIcon from "@mui/icons-material/Remove";
+import { useTranslation } from "react-i18next";
 import CompassControl from "./CompassControl";
 
 const ZoomControl = () => {
+  const { t } = useTranslation();
   const { current: map } = useMap();
   const theme = useTheme();
 
@@ -34,7 +36,7 @@ const ZoomControl = () => {
       }}
     >
       {/* Zoom In Button */}
-      <Tooltip title="Zoom In" placement="left" arrow>
+      <Tooltip title={t("mapTools.zoomIn")} placement="left" arrow>
         <IconButton
           onClick={handleZoomIn}
           size="medium"
@@ -60,7 +62,7 @@ const ZoomControl = () => {
       <CompassControl />
 
       {/* Zoom Out Button */}
-      <Tooltip title="Zoom Out" placement="left" arrow>
+      <Tooltip title={t("mapTools.zoomOut")} placement="left" arrow>
         <IconButton
           onClick={handleZoomOut}
           size="medium"

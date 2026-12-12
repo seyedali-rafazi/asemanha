@@ -1,8 +1,10 @@
 import { Box, IconButton, Tooltip, useTheme } from "@mui/material";
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useMap } from "react-map-gl/maplibre";
 
 const CompassControl = () => {
+  const { t } = useTranslation();
   const { current: map } = useMap();
   const [bearing, setBearing] = useState(0);
   const theme = useTheme();
@@ -38,7 +40,7 @@ const CompassControl = () => {
 
   return (
     <Box>
-      <Tooltip title="Reset North" placement="left" arrow>
+      <Tooltip title={t("mapTools.resetNorth")} placement="left" arrow>
         <IconButton
           onClick={handleResetNorth}
           size="medium"

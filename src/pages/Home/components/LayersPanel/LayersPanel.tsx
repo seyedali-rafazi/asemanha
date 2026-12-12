@@ -23,6 +23,9 @@ import {
 } from "@mui/material";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useMemo, useRef, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+import { formatNumber } from "../../../../i18n/formatters";
+import { useLanguage } from "../../../../i18n/LanguageContext";
 import type { Aircraft } from "../AircraftLayer/types/Aircraft";
 import type { Airport } from "../AirportLayer/types/Airport";
 import type { Antenna } from "../AntennaLayer/types/Antenna";
@@ -90,6 +93,8 @@ function matchesSearch(
 }
 
 export default function LayersPanel() {
+  const { t } = useTranslation();
+  const { language } = useLanguage();
   const {
     activeCategory,
     setActiveCategory,
@@ -156,7 +161,7 @@ export default function LayersPanel() {
           <ToggleButton key={cat} value={cat} sx={{ py: 0.75, fontSize: "0.7rem" }}>
             <Stack alignItems="center" spacing={0.25}>
               {CATEGORY_CONFIG[cat].icon}
-              <span>{CATEGORY_CONFIG[cat].label}</span>
+              <span>{t(`layers.categories.${cat}`)}</span>
             </Stack>
           </ToggleButton>
         ))}
@@ -175,18 +180,20 @@ export default function LayersPanel() {
             onChange={() => toggleCategory(activeCategory)}
           />
           <Typography variant="caption" color="text.secondary">
-            Show {CATEGORY_CONFIG[activeCategory].label}
+            {t("layers.showCategory", {
+              category: t(`layers.categories.${activeCategory}`),
+            })}
           </Typography>
         </Stack>
         <Typography variant="caption" color="text.secondary">
-          {visibleCount.toLocaleString()}/{items.length.toLocaleString()}
+          {formatNumber(visibleCount, language)}/{formatNumber(items.length, language)}
         </Typography>
       </Stack>
 
       <Stack direction="row" spacing={0.5} sx={{ mb: 1.5 }}>
         <IconButton
           size="small"
-          title="Show all"
+          title={t("layers.showAll")}
           onClick={() => setCategoryItemsVisibility(activeCategory, true)}
           sx={{ bgcolor: "grey.A100" }}
         >
@@ -194,7 +201,7 @@ export default function LayersPanel() {
         </IconButton>
         <IconButton
           size="small"
-          title="Hide all"
+          title={t("layers.hideAll")}
           onClick={() => setCategoryItemsVisibility(activeCategory, false)}
           sx={{ bgcolor: "grey.A100" }}
         >
@@ -204,7 +211,9 @@ export default function LayersPanel() {
 
       <TextField
         size="small"
-        placeholder={`Search ${CATEGORY_CONFIG[activeCategory].label.toLowerCase()}...`}
+        placeholder={t("layers.searchPlaceholder", {
+          category: t(`layers.categories.${activeCategory}`).toLowerCase(),
+        })}
         value={searchQuery[activeCategory]}
         onChange={(e) => setSearchQuery(activeCategory, e.target.value)}
         InputProps={{
@@ -220,7 +229,9 @@ export default function LayersPanel() {
       {items.length === 0 ? (
         <Box sx={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", py: 4 }}>
           <Typography variant="body2" color="text.secondary">
-            No {CATEGORY_CONFIG[activeCategory].label.toLowerCase()} found
+            {t("layers.notFound", {
+              category: t(`layers.categories.${activeCategory}`).toLowerCase(),
+            })}
           </Typography>
         </Box>
       ) : (
@@ -328,7 +339,7 @@ export default function LayersPanel() {
             <Stack direction="row" alignItems="center" spacing={0.5} mb={1}>
               {CATEGORY_CONFIG[selectedEntity.category].icon}
               <Typography variant="caption" fontWeight={700} color="text.secondary">
-                SELECTED
+                {t("layers.selected")}
               </Typography>
               <Chip
                 label={selectedEntity.id}
@@ -348,7 +359,7 @@ export default function LayersPanel() {
                   {(selectedData as Aircraft).origin_city} → {(selectedData as Aircraft).destination_city}
                 </Typography>
                 <Typography variant="caption" color="text.secondary" display="block">
-                  Alt: {(selectedData as Aircraft).altitude_ft != null ? `${(selectedData as Aircraft).altitude_ft.toLocaleString()} ft` : "—"} · {(selectedData as Aircraft).speed_kts ?? "—"} kts
+                  {t("layers.alt")}: {(selectedData as Aircraft).altitude_ft != null ? `${formatNumber((selectedData as Aircraft).altitude_ft, language)} ${t("common.ft")}` : "—"} · {(selectedData as Aircraft).speed_kts != null ? formatNumber((selectedData as Aircraft).speed_kts, language) : "—"} {t("common.kts")}
                 </Typography>
               </>
             )}
@@ -361,7 +372,7 @@ export default function LayersPanel() {
                   {(selectedData as Airport).iata} / {(selectedData as Airport).icao}
                 </Typography>
                 <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 0.5 }}>
-                  {(selectedData as Airport).city} · {(selectedData as Airport).runways} runways
+                  {(selectedData as Airport).city} · {t("layers.runways", { count: formatNumber((selectedData as Airport).runways, language) as unknown as number })}
                 </Typography>
               </>
             )}
@@ -374,7 +385,7 @@ export default function LayersPanel() {
                   {(selectedData as Antenna).type} · {(selectedData as Antenna).frequency}
                 </Typography>
                 <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 0.5 }}>
-                  Range: {(selectedData as Antenna).range_km} km · {(selectedData as Antenna).status}
+                  {t("layers.range")}: {formatNumber((selectedData as Antenna).range_km, language)} {t("common.km")} · {(selectedData as Antenna).status}
                 </Typography>
               </>
             )}

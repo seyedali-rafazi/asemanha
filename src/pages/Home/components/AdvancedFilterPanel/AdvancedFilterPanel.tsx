@@ -27,6 +27,9 @@ import {
   Typography,
 } from "@mui/material";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useTranslation } from "react-i18next";
+import { formatNumber } from "../../../../i18n/formatters";
+import { useLanguage } from "../../../../i18n/LanguageContext";
 import {
   useLiveAircraftEngine,
   useLiveAircraftFleetSnapshot,
@@ -160,16 +163,6 @@ function countActiveFields(filters: AdvancedAircraftFilters | null): number {
   return count;
 }
 
-function formatShapeSummary(shape: SpatialFilterShape): string {
-  if (shape.type === "circle") {
-    return `Circle · ${Math.round(shape.radiusKm).toLocaleString()} km`;
-  }
-  if (shape.type === "rectangle") {
-    return "Rectangle area";
-  }
-  return `Polygon · ${shape.vertices.length} pts`;
-}
-
 const compactFieldSx = {
   "& .MuiInputBase-input": {
     fontSize: "0.82rem",
@@ -181,6 +174,8 @@ const compactFieldSx = {
 };
 
 export default function AdvancedFilterPanel() {
+  const { t } = useTranslation();
+  const { language } = useLanguage();
   const {
     advancedFilters,
     hasActiveFilters,
@@ -240,6 +235,20 @@ export default function AdvancedFilterPanel() {
     clearShape();
   };
 
+  const formatShapeLabel = (currentShape: SpatialFilterShape): string => {
+    if (currentShape.type === "circle") {
+      return t("filter.shapeCircleSummary", {
+        radius: formatNumber(Math.round(currentShape.radiusKm), language),
+      });
+    }
+    if (currentShape.type === "rectangle") {
+      return t("filter.shapeRectSummary");
+    }
+    return t("filter.shapePolygonSummary", {
+      count: formatNumber(currentShape.vertices.length, language) as unknown as number,
+    });
+  };
+
   return (
     <Box
       component="form"
@@ -263,12 +272,14 @@ export default function AdvancedFilterPanel() {
         <Stack direction="row" alignItems="center" spacing={0.75}>
           <FilterAlt sx={{ fontSize: 16, color: "primary.light" }} />
           <Typography variant="caption" fontWeight={700} color="text.secondary">
-            MAP FILTERS
+            {t("filter.header")}
           </Typography>
         </Stack>
         {activeFieldCount > 0 && (
           <Chip
-            label={`${activeFieldCount} active`}
+            label={t("filter.activeCount", {
+              count: formatNumber(activeFieldCount, language) as unknown as number,
+            })}
             size="small"
             color="primary"
             sx={{ height: 18, fontSize: "0.65rem", fontWeight: 700 }}
@@ -331,11 +342,11 @@ export default function AdvancedFilterPanel() {
                 color="text.secondary"
                 sx={{ fontSize: "0.7rem", letterSpacing: "0.04em" }}
               >
-                DRAW AREA FILTER
+                {t("filter.drawAreaHeader")}
               </Typography>
               {shape && (
                 <Chip
-                  label={formatShapeSummary(shape)}
+                  label={formatShapeLabel(shape)}
                   size="small"
                   onDelete={clearShape}
                   deleteIcon={<DeleteOutline sx={{ fontSize: "14px !important" }} />}
@@ -373,21 +384,21 @@ export default function AdvancedFilterPanel() {
                 sx={{ py: 0.5, fontSize: "0.68rem", gap: 0.4, textTransform: "none" }}
               >
                 <RadioButtonUnchecked sx={{ fontSize: 14 }} />
-                Circle
+                {t("filter.circle")}
               </ToggleButton>
               <ToggleButton
                 value="rectangle"
                 sx={{ py: 0.5, fontSize: "0.68rem", gap: 0.4, textTransform: "none" }}
               >
                 <CropSquare sx={{ fontSize: 14 }} />
-                Rect
+                {t("filter.rect")}
               </ToggleButton>
               <ToggleButton
                 value="polygon"
                 sx={{ py: 0.5, fontSize: "0.68rem", gap: 0.4, textTransform: "none" }}
               >
                 <PentagonOutlined sx={{ fontSize: 14 }} />
-                Polygon
+                {t("filter.polygon")}
               </ToggleButton>
             </ToggleButtonGroup>
 
@@ -407,8 +418,10 @@ export default function AdvancedFilterPanel() {
                 }}
               >
                 {drawTool === "polygon"
-                  ? "Click points on the map. Double-click or press Enter to finish (Esc to cancel)."
-                  : `Click and drag on the map to draw a ${drawTool} (Esc to cancel).`}
+                  ? t("filter.polygonHint")
+                  : t("filter.shapeDragHint", {
+                      shape: drawTool === "circle" ? t("filter.circle") : t("filter.rect"),
+                    })}
               </Typography>
             )}
 
@@ -417,7 +430,7 @@ export default function AdvancedFilterPanel() {
               color="text.secondary"
               sx={{ display: "block", mb: 0.5, fontSize: "0.68rem" }}
             >
-              Show items
+              {t("filter.showItems")}
             </Typography>
             <ToggleButtonGroup
               value={spatialMode}
@@ -445,7 +458,7 @@ export default function AdvancedFilterPanel() {
                 }}
               >
                 <FilterCenterFocus sx={{ fontSize: 14, flexShrink: 0 }} />
-                Inside
+                {t("filter.inside")}
               </ToggleButton>
               <ToggleButton
                 value="outside"
@@ -464,7 +477,7 @@ export default function AdvancedFilterPanel() {
                 }}
               >
                 <CropFree sx={{ fontSize: 14, flexShrink: 0 }} />
-                Outside
+                {t("filter.outside")}
               </ToggleButton>
             </ToggleButtonGroup>
           </Box>
@@ -472,8 +485,8 @@ export default function AdvancedFilterPanel() {
           <TextField
             size="small"
             fullWidth
-            label="Callsign / Flight / ICAO24"
-            placeholder="e.g. IRA123, UAE400, 731001"
+            label={t("filter.callsignLabel")}
+            placeholder={t("filter.callsignPlaceholder")}
             value={form.search}
             onChange={(e) => updateField("search", e.target.value)}
             sx={compactFieldSx}
@@ -489,8 +502,8 @@ export default function AdvancedFilterPanel() {
           <TextField
             size="small"
             fullWidth
-            label="Airline"
-            placeholder="e.g. Iran Air, Emirates, THY"
+            label={t("filter.airlineLabel")}
+            placeholder={t("filter.airlinePlaceholder")}
             value={form.airline}
             onChange={(e) => updateField("airline", e.target.value)}
             sx={compactFieldSx}
@@ -499,8 +512,8 @@ export default function AdvancedFilterPanel() {
           <TextField
             size="small"
             fullWidth
-            label="Aircraft Type"
-            placeholder="e.g. A320, B738, Boeing"
+            label={t("filter.aircraftTypeLabel")}
+            placeholder={t("filter.aircraftTypePlaceholder")}
             value={form.aircraft_type}
             onChange={(e) => updateField("aircraft_type", e.target.value)}
             sx={compactFieldSx}
@@ -510,8 +523,8 @@ export default function AdvancedFilterPanel() {
             <TextField
               size="small"
               fullWidth
-              label="Origin"
-              placeholder="THR, DXB..."
+              label={t("filter.originLabel")}
+              placeholder={t("filter.originPlaceholder")}
               value={form.origin}
               onChange={(e) => updateField("origin", e.target.value)}
               sx={compactFieldSx}
@@ -519,8 +532,8 @@ export default function AdvancedFilterPanel() {
             <TextField
               size="small"
               fullWidth
-              label="Destination"
-              placeholder="IST, IKA..."
+              label={t("filter.destinationLabel")}
+              placeholder={t("filter.destinationPlaceholder")}
               value={form.destination}
               onChange={(e) => updateField("destination", e.target.value)}
               sx={compactFieldSx}
@@ -531,8 +544,8 @@ export default function AdvancedFilterPanel() {
             <TextField
               size="small"
               fullWidth
-              label="Country"
-              placeholder="Iran, UAE..."
+              label={t("filter.countryLabel")}
+              placeholder={t("filter.countryPlaceholder")}
               value={form.country}
               onChange={(e) => updateField("country", e.target.value)}
               sx={compactFieldSx}
@@ -540,8 +553,8 @@ export default function AdvancedFilterPanel() {
             <TextField
               size="small"
               fullWidth
-              label="Squawk"
-              placeholder="7700"
+              label={t("filter.squawkLabel")}
+              placeholder={t("filter.squawkPlaceholder")}
               value={form.squawk}
               onChange={(e) => updateField("squawk", e.target.value)}
               sx={compactFieldSx}
@@ -554,14 +567,14 @@ export default function AdvancedFilterPanel() {
               color="text.secondary"
               sx={{ display: "block", mb: 0.5, fontSize: "0.72rem" }}
             >
-              Altitude (ft)
+              {t("filter.altitudeLabel")}
             </Typography>
             <Stack direction="row" spacing={1}>
               <TextField
                 size="small"
                 fullWidth
                 type="number"
-                placeholder="Min"
+                placeholder={t("filter.min")}
                 value={form.min_altitude}
                 onChange={(e) => updateField("min_altitude", e.target.value)}
                 inputProps={{ min: 0, max: 60000, step: 1000 }}
@@ -571,7 +584,7 @@ export default function AdvancedFilterPanel() {
                 size="small"
                 fullWidth
                 type="number"
-                placeholder="Max"
+                placeholder={t("filter.max")}
                 value={form.max_altitude}
                 onChange={(e) => updateField("max_altitude", e.target.value)}
                 inputProps={{ min: 0, max: 60000, step: 1000 }}
@@ -586,14 +599,14 @@ export default function AdvancedFilterPanel() {
               color="text.secondary"
               sx={{ display: "block", mb: 0.5, fontSize: "0.72rem" }}
             >
-              Speed (kts)
+              {t("filter.speedLabel")}
             </Typography>
             <Stack direction="row" spacing={1}>
               <TextField
                 size="small"
                 fullWidth
                 type="number"
-                placeholder="Min"
+                placeholder={t("filter.min")}
                 value={form.min_speed}
                 onChange={(e) => updateField("min_speed", e.target.value)}
                 inputProps={{ min: 0, max: 1000, step: 25 }}
@@ -603,7 +616,7 @@ export default function AdvancedFilterPanel() {
                 size="small"
                 fullWidth
                 type="number"
-                placeholder="Max"
+                placeholder={t("filter.max")}
                 value={form.max_speed}
                 onChange={(e) => updateField("max_speed", e.target.value)}
                 inputProps={{ min: 0, max: 1000, step: 25 }}
@@ -618,7 +631,7 @@ export default function AdvancedFilterPanel() {
               color="text.secondary"
               sx={{ display: "block", mb: 0.5, fontSize: "0.72rem" }}
             >
-              Flight Status
+              {t("filter.flightStatus")}
             </Typography>
             <ToggleButtonGroup
               value={form.groundStatus}
@@ -630,19 +643,19 @@ export default function AdvancedFilterPanel() {
               }}
             >
               <ToggleButton value="all" sx={{ py: 0.45, fontSize: "0.72rem" }}>
-                All
+                {t("common.all")}
               </ToggleButton>
               <ToggleButton
                 value="airborne"
                 sx={{ py: 0.45, fontSize: "0.72rem" }}
               >
-                Airborne
+                {t("filter.airborne")}
               </ToggleButton>
               <ToggleButton
                 value="ground"
                 sx={{ py: 0.45, fontSize: "0.72rem" }}
               >
-                Ground
+                {t("filter.ground")}
               </ToggleButton>
             </ToggleButtonGroup>
           </Box>
@@ -653,7 +666,7 @@ export default function AdvancedFilterPanel() {
               color="text.secondary"
               sx={{ display: "block", mb: 0.5, fontSize: "0.72rem" }}
             >
-              Search Area
+              {t("filter.searchArea")}
             </Typography>
             <ToggleButtonGroup
               value={form.scope}
@@ -669,21 +682,21 @@ export default function AdvancedFilterPanel() {
                 sx={{ py: 0.45, fontSize: "0.72rem", gap: 0.5 }}
               >
                 <Public sx={{ fontSize: 14 }} />
-                Worldwide
+                {t("filter.worldwide")}
               </ToggleButton>
               <ToggleButton
                 value="viewport"
                 sx={{ py: 0.45, fontSize: "0.72rem", gap: 0.5 }}
               >
                 <TravelExplore sx={{ fontSize: 14 }} />
-                Map View
+                {t("filter.mapView")}
               </ToggleButton>
             </ToggleButtonGroup>
           </Box>
 
           {error && (
             <Alert severity="error" sx={{ py: 0, fontSize: "0.75rem" }}>
-              Failed to fetch filtered aircraft
+              {t("filter.fetchError")}
             </Alert>
           )}
         </Stack>
@@ -702,14 +715,14 @@ export default function AdvancedFilterPanel() {
             <AirplanemodeActive sx={{ fontSize: 15, color: "#f2fa0a" }} />
             <Typography variant="caption" color="text.secondary">
               {hasActiveFilters || hasSpatialFilter
-                ? "Matching on map"
-                : "Active on map"}
+                ? t("filter.matchingOnMap")
+                : t("filter.activeOnMap")}
             </Typography>
           </Stack>
           <Stack direction="row" alignItems="center" spacing={0.75}>
             {isFilterApplying && <CircularProgress size={12} />}
             <Typography variant="caption" fontWeight={700} color="text.primary">
-              {visibleMatchCount.toLocaleString()}
+              {formatNumber(visibleMatchCount, language)}
             </Typography>
           </Stack>
         </Stack>
@@ -730,7 +743,7 @@ export default function AdvancedFilterPanel() {
             }
             sx={{ fontWeight: 700, textTransform: "none", py: 0.85 }}
           >
-            {isFilterApplying ? "Filtering..." : "Apply Filter"}
+            {isFilterApplying ? t("filter.filtering") : t("filter.applyFilter")}
           </Button>
           <Button
             type="button"
@@ -738,7 +751,7 @@ export default function AdvancedFilterPanel() {
             size="small"
             color="inherit"
             onClick={handleReset}
-            title="Clear all filters"
+            title={t("filter.clearAll")}
             sx={{
               minWidth: 42,
               px: 1.25,

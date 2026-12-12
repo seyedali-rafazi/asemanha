@@ -30,7 +30,15 @@ import {
   Typography,
 } from "@mui/material";
 import { useCallback, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "react-router-dom";
+import {
+  formatDate,
+  formatDateTime,
+  formatDigits,
+  formatNumber,
+} from "../../i18n/formatters";
+import { useLanguage } from "../../i18n/LanguageContext";
 import AircraftThumb from "../Home/components/AircraftLayer/components/AircraftThumb";
 import {
   useAircraftDetailQuery,
@@ -80,6 +88,8 @@ function InfoBlock({
 }
 
 export default function AircraftDetailPage() {
+  const { t } = useTranslation();
+  const { language } = useLanguage();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
 
@@ -125,7 +135,7 @@ export default function AircraftDetailPage() {
       >
         <CircularProgress sx={{ color: "primary.main" }} />
         <Typography variant="body2" color="text.secondary">
-          Fetching live aircraft telemetry...
+          {t("aircraftDetail.fetching")}
         </Typography>
       </Box>
     );
@@ -144,22 +154,22 @@ export default function AircraftDetailPage() {
         }}
       >
         <Typography variant="h6" color="text.secondary">
-          Live aircraft '{id}' not found in active airspace reports
+          {t("aircraftDetail.notFound", { id: id ?? "" })}
         </Typography>
         <Button variant="outlined" onClick={() => navigate("/airplane")}>
-          Back to Fleet
+          {t("aircraftDetail.backToFleet")}
         </Button>
       </Box>
     );
   }
 
   const lastUpdate = aircraft.lastUpdate
-    ? new Date(aircraft.lastUpdate).toLocaleString()
-    : "Live";
-  const headingLabel = `${aircraft.heading_deg}°`;
+    ? formatDateTime(new Date(aircraft.lastUpdate), language)
+    : t("common.live");
+  const headingLabel = `${formatDigits(aircraft.heading_deg, language)}°`;
   const verticalRate = aircraft.vertical_rate_fpm
-    ? `${aircraft.vertical_rate_fpm > 0 ? "+" : ""}${aircraft.vertical_rate_fpm} fpm`
-    : "Level Flight";
+    ? `${aircraft.vertical_rate_fpm > 0 ? "+" : ""}${formatNumber(aircraft.vertical_rate_fpm, language)} ${t("common.fpm")}`
+    : t("aircraftDetail.levelFlight");
 
   // Use waypoints from track if available, else aircraft path
   const waypoints = trackData?.waypoints?.length
@@ -218,7 +228,7 @@ export default function AircraftDetailPage() {
           <ArrowBack />
         </IconButton>
 
-        <Tooltip title="Refresh telemetry">
+        <Tooltip title={t("aircraftDetail.refreshTelemetry")}>
           <IconButton
             onClick={loadAircraftDetails}
             disabled={loading}
@@ -252,7 +262,7 @@ export default function AircraftDetailPage() {
                 sx={{ bgcolor: "primary.main", color: "#fff", fontWeight: 600 }}
               />
               <Chip
-                label={isLive ? "Live ADS-B" : "Airspace Record"}
+                label={isLive ? t("aircraftDetail.liveAdsb") : t("aircraftDetail.airspaceRecord")}
                 size="small"
                 sx={{
                   bgcolor: isLive ? "rgba(34,197,94,0.2)" : "rgba(255,255,255,0.1)",
@@ -292,7 +302,7 @@ export default function AircraftDetailPage() {
               <Stack direction="row" alignItems="center" spacing={1} mb={0.5}>
                 <Flight sx={{ color: "primary.main", fontSize: 20 }} />
                 <Typography variant="overline" sx={{ color: pageMuted }}>
-                  Route
+                  {t("aircraftDetail.route")}
                 </Typography>
               </Stack>
               <Typography variant="h6" fontWeight={700} sx={{ color: pageText }}>
@@ -305,13 +315,13 @@ export default function AircraftDetailPage() {
               onClick={() => navigate(`/?select=${aircraft.id}`)}
               sx={{ py: 1.25, px: 3, fontWeight: 600, flexShrink: 0 }}
             >
-              View on Map
+              {t("aircraftDetail.viewOnMap")}
             </Button>
           </Stack>
         </Fade>
 
         <Typography variant="subtitle2" fontWeight={700} sx={{ mb: 1.5, color: pageText }}>
-          Live Flight Telemetry
+          {t("aircraftDetail.liveTelemetry")}
         </Typography>
         <Box
           sx={{
@@ -327,37 +337,37 @@ export default function AircraftDetailPage() {
         >
           <InfoBlock
             icon={<Terrain sx={{ fontSize: 18, color: "primary.main" }} />}
-            label="Altitude"
-            value={aircraft.altitude_ft != null ? `${aircraft.altitude_ft.toLocaleString()} ft` : "—"}
+            label={t("aircraftDetail.altitude")}
+            value={aircraft.altitude_ft != null ? `${formatNumber(aircraft.altitude_ft, language)} ${t("common.ft")}` : "—"}
             delay={0}
           />
           <InfoBlock
             icon={<Speed sx={{ fontSize: 18, color: "primary.main" }} />}
-            label="Speed"
-            value={`${aircraft.speed_kts} kts`}
+            label={t("aircraftDetail.speed")}
+            value={`${formatNumber(aircraft.speed_kts, language)} ${t("common.kts")}`}
             delay={60}
           />
           <InfoBlock
             icon={<Route sx={{ fontSize: 18, color: "primary.main" }} />}
-            label="Heading"
+            label={t("aircraftDetail.heading")}
             value={headingLabel}
             delay={120}
           />
           <InfoBlock
             icon={<VerticalAlignTop sx={{ fontSize: 18, color: "primary.main" }} />}
-            label="Vert. Rate"
+            label={t("aircraftDetail.vertRate")}
             value={verticalRate}
             delay={180}
           />
           <InfoBlock
             icon={<Radio sx={{ fontSize: 18, color: "primary.main" }} />}
-            label="Squawk"
+            label={t("aircraftDetail.squawk")}
             value={aircraft.squawk || "1200"}
             delay={240}
           />
           <InfoBlock
             icon={<Schedule sx={{ fontSize: 18, color: "primary.main" }} />}
-            label="Last Update"
+            label={t("aircraftDetail.lastUpdate")}
             value={lastUpdate}
             delay={300}
           />
@@ -377,16 +387,18 @@ export default function AircraftDetailPage() {
             <Stack direction="row" alignItems="center" spacing={1} mb={1.5}>
               <LocationOn sx={{ color: "primary.main" }} />
               <Typography variant="subtitle2" fontWeight={700} sx={{ color: pageText }}>
-                Current Coordinates & Sensors
+                {t("aircraftDetail.coordinatesAndSensors")}
               </Typography>
             </Stack>
             <Typography variant="body2" sx={{ color: pageMuted }} gutterBottom>
-              Latitude: {aircraft.lat.toFixed(4)}° · Longitude: {aircraft.lon.toFixed(4)}°
-              {aircraft.position_source ? ` · Source: ${aircraft.position_source}` : ""}
+              {t("aircraftDetail.latitude")}: {formatDigits(aircraft.lat.toFixed(4), language)}° · {t("aircraftDetail.longitude")}: {formatDigits(aircraft.lon.toFixed(4), language)}°
+              {aircraft.position_source ? ` · ${t("aircraftDetail.source")}: ${aircraft.position_source}` : ""}
             </Typography>
             <Divider sx={{ my: 1.5 }} />
             <Typography variant="subtitle2" fontWeight={700} gutterBottom sx={{ color: pageText }}>
-              Trajectory Waypoints ({waypoints.length})
+              {t("aircraftDetail.trajectoryWaypoints", {
+                count: formatNumber(waypoints.length, language) as unknown as number,
+              })}
             </Typography>
             <Stack spacing={0.75} sx={{ mt: 1, maxHeight: 220, overflow: "auto" }}>
               {waypoints.map((point, i) => (
@@ -404,7 +416,7 @@ export default function AircraftDetailPage() {
                   >
                     <Stack direction="row" alignItems="center" spacing={1.5}>
                       <Chip
-                        label={i + 1}
+                        label={formatNumber(i + 1, language)}
                         size="small"
                         sx={{
                           width: 28,
@@ -415,14 +427,14 @@ export default function AircraftDetailPage() {
                         }}
                       />
                       <Typography variant="body2" sx={{ color: pageText }}>
-                        {point.lat.toFixed(3)}°, {point.lon.toFixed(3)}°
+                        {formatDigits(`${point.lat.toFixed(3)}°, ${point.lon.toFixed(3)}°`, language)}
                       </Typography>
                     </Stack>
                     <Typography variant="caption" sx={{ color: pageMuted }}>
                       {point.altitude_ft != null
-                        ? `${point.altitude_ft.toLocaleString()} ft`
+                        ? `${formatNumber(point.altitude_ft, language)} ${t("common.ft")}`
                         : aircraft.altitude_ft != null
-                          ? `${aircraft.altitude_ft.toLocaleString()} ft`
+                          ? `${formatNumber(aircraft.altitude_ft, language)} ${t("common.ft")}`
                           : "—"}
                     </Typography>
                   </Box>
@@ -446,19 +458,22 @@ export default function AircraftDetailPage() {
             <Stack direction="row" alignItems="center" spacing={1} mb={1}>
               <Sensors sx={{ color: "primary.main", fontSize: 20 }} />
               <Typography variant="subtitle2" fontWeight={700} sx={{ color: pageText }}>
-                Transponder & Technical Specifications
+                {t("aircraftDetail.technicalSpecs")}
               </Typography>
             </Stack>
             <Stack spacing={1} sx={{ mt: 1.5 }}>
               {[
-                ["Transponder Hex (ICAO24)", aircraft.id.toUpperCase()],
-                ["Callsign", aircraft.callsign],
-                ["Airline / Operator", aircraft.airline],
-                ["Aircraft Type", aircraft.aircraftType],
-                ["Origin Country", aircraft.country || "Iran"],
-                ["Squawk Mode A/C", aircraft.squawk || "1200"],
-                ["Position Source", aircraft.position_source || "ADS-B Transponder"],
-                ["Flight Status", aircraft.on_ground ? "On Ground" : "En Route (Airborne)"],
+                [t("aircraftDetail.transponderHex"), aircraft.id.toUpperCase()],
+                [t("aircraftDetail.callsign"), aircraft.callsign],
+                [t("aircraftDetail.airlineOperator"), aircraft.airline],
+                [t("aircraftDetail.aircraftType"), aircraft.aircraftType],
+                [t("aircraftDetail.originCountry"), aircraft.country || "Iran"],
+                [t("aircraftDetail.squawkMode"), aircraft.squawk || "1200"],
+                [t("aircraftDetail.positionSource"), aircraft.position_source || "ADS-B Transponder"],
+                [
+                  t("aircraftDetail.flightStatus"),
+                  aircraft.on_ground ? t("aircraftDetail.onGround") : t("aircraftDetail.enRoute"),
+                ],
               ].map(([label, value], i) => (
                 <Box
                   key={label}
@@ -496,7 +511,7 @@ export default function AircraftDetailPage() {
               <Stack direction="row" alignItems="center" spacing={1} mb={1.5}>
                 <History sx={{ color: "primary.main", fontSize: 20 }} />
                 <Typography variant="subtitle2" fontWeight={700} sx={{ color: pageText }}>
-                  Recent Flight Operations (AirLabs)
+                  {t("aircraftDetail.recentOps")}
                 </Typography>
               </Stack>
               <Stack spacing={1}>
@@ -515,11 +530,11 @@ export default function AircraftDetailPage() {
                     <Stack direction="row" spacing={1} alignItems="center">
                       <FlightTakeoff sx={{ fontSize: 16, color: "primary.main" }} />
                       <Typography variant="body2" sx={{ color: pageText }}>
-                        {f.dep_iata || f.dep_icao || "Origin"} → {f.arr_iata || f.arr_icao || "Destination"}
+                        {f.dep_iata || f.dep_icao || t("aircraftDetail.origin")} → {f.arr_iata || f.arr_icao || t("aircraftDetail.destination")}
                       </Typography>
                     </Stack>
                     <Typography variant="caption" sx={{ color: pageMuted }}>
-                      {f.updated ? new Date(f.updated * 1000).toLocaleDateString() : "Active"}
+                      {f.updated ? formatDate(new Date(f.updated * 1000), language) : t("common.active")}
                     </Typography>
                   </Box>
                 ))}

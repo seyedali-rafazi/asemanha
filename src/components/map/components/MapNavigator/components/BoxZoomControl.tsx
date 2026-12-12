@@ -1,9 +1,11 @@
 import { Box, Tooltip, IconButton, useTheme } from "@mui/material";
 import HighlightAltIcon from "@mui/icons-material/HighlightAlt";
 import { useState, useEffect, useRef } from "react";
+import { useTranslation } from "react-i18next";
 import { useMap } from "react-map-gl/maplibre";
 
 const BoxZoomControl = () => {
+  const { t } = useTranslation();
   const theme = useTheme();
   const [isActive, setIsActive] = useState(false);
   const { current: map } = useMap();
@@ -147,7 +149,7 @@ const BoxZoomControl = () => {
   return (
     <Box>
       <Tooltip
-        title={isActive ? "Cancel Zoom Box" : "Zoom Box Tool"}
+        title={isActive ? t("mapTools.cancelZoomBox") : t("mapTools.zoomBox")}
         placement="left"
         arrow
       >

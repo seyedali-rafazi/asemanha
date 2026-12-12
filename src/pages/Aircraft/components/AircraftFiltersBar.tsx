@@ -17,6 +17,9 @@ import {
   useTheme,
 } from "@mui/material";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { formatNumber } from "../../../i18n/formatters";
+import { useLanguage } from "../../../i18n/LanguageContext";
 import type {
   AircraftFilters,
   SortDirection,
@@ -68,6 +71,8 @@ export default function AircraftFiltersBar({
   resultCount,
   totalCount,
 }: AircraftFiltersBarProps) {
+  const { t } = useTranslation();
+  const { language } = useLanguage();
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down("md"));
   const [showAdvanced, setShowAdvanced] = useState(false);
@@ -80,7 +85,7 @@ export default function AircraftFiltersBar({
   const altitudeSlider = (
     <Box>
       <Typography variant="caption" color="text.secondary" gutterBottom>
-        Altitude range (ft)
+        {t("fleet.altitudeRange")}
       </Typography>
       <Slider
         value={[filters.minAltitude, filters.maxAltitude]}
@@ -92,7 +97,7 @@ export default function AircraftFiltersBar({
         max={45000}
         step={1000}
         valueLabelDisplay="auto"
-        valueLabelFormat={(v) => `${v.toLocaleString()} ft`}
+        valueLabelFormat={(v) => `${formatNumber(v, language)} ${t("common.ft")}`}
         sx={{ mt: 1 }}
       />
     </Box>
@@ -101,13 +106,13 @@ export default function AircraftFiltersBar({
   const filterSelects = (
     <>
       <FormControl size="small" fullWidth={isMobile} sx={{ minWidth: isMobile ? undefined : 150 }}>
-        <InputLabel>Airline</InputLabel>
+        <InputLabel>{t("fleet.airline")}</InputLabel>
         <Select
-          label="Airline"
+          label={t("fleet.airline")}
           value={filters.airline}
           onChange={(e) => update({ airline: e.target.value })}
         >
-          <MenuItem value="all">All Airlines</MenuItem>
+          <MenuItem value="all">{t("fleet.allAirlines")}</MenuItem>
           {airlines.map((a) => (
             <MenuItem key={a} value={a}>
               {a}
@@ -117,45 +122,45 @@ export default function AircraftFiltersBar({
       </FormControl>
 
       <FormControl size="small" fullWidth={isMobile} sx={{ minWidth: isMobile ? undefined : 130 }}>
-        <InputLabel>Type</InputLabel>
+        <InputLabel>{t("fleet.type")}</InputLabel>
         <Select
-          label="Type"
+          label={t("fleet.type")}
           value={filters.aircraftType}
           onChange={(e) => update({ aircraftType: e.target.value })}
         >
-          <MenuItem value="all">All Types</MenuItem>
-          {aircraftTypes.map((t) => (
-            <MenuItem key={t} value={t}>
-              {t}
+          <MenuItem value="all">{t("fleet.allTypes")}</MenuItem>
+          {aircraftTypes.map((tItem) => (
+            <MenuItem key={tItem} value={tItem}>
+              {tItem}
             </MenuItem>
           ))}
         </Select>
       </FormControl>
 
       <FormControl size="small" fullWidth={isMobile} sx={{ minWidth: isMobile ? undefined : 140 }}>
-        <InputLabel>Sort by</InputLabel>
+        <InputLabel>{t("fleet.sortBy")}</InputLabel>
         <Select
-          label="Sort by"
+          label={t("fleet.sortBy")}
           value={sortField}
           onChange={(e) => onSortFieldChange(e.target.value as SortField)}
         >
-          <MenuItem value="callsign">Callsign</MenuItem>
-          <MenuItem value="airline">Airline</MenuItem>
-          <MenuItem value="altitude">Altitude</MenuItem>
-          <MenuItem value="speed">Speed</MenuItem>
-          <MenuItem value="lastUpdate">Last Update</MenuItem>
+          <MenuItem value="callsign">{t("fleet.callsign")}</MenuItem>
+          <MenuItem value="airline">{t("fleet.airline")}</MenuItem>
+          <MenuItem value="altitude">{t("fleet.altitude")}</MenuItem>
+          <MenuItem value="speed">{t("fleet.speed")}</MenuItem>
+          <MenuItem value="lastUpdate">{t("fleet.lastUpdate")}</MenuItem>
         </Select>
       </FormControl>
 
       <FormControl size="small" fullWidth={isMobile} sx={{ minWidth: isMobile ? undefined : 110 }}>
-        <InputLabel>Order</InputLabel>
+        <InputLabel>{t("fleet.order")}</InputLabel>
         <Select
-          label="Order"
+          label={t("fleet.order")}
           value={sortDirection}
           onChange={(e) => onSortDirectionChange(e.target.value as SortDirection)}
         >
-          <MenuItem value="asc">Ascending</MenuItem>
-          <MenuItem value="desc">Descending</MenuItem>
+          <MenuItem value="asc">{t("fleet.ascending")}</MenuItem>
+          <MenuItem value="desc">{t("fleet.descending")}</MenuItem>
         </Select>
       </FormControl>
     </>
@@ -175,7 +180,7 @@ export default function AircraftFiltersBar({
         <Stack direction="row" spacing={1.5} alignItems="center">
           <TextField
             size="small"
-            placeholder="Search aircraft..."
+            placeholder={t("fleet.searchMobile")}
             value={filters.search}
             onChange={(e) => update({ search: e.target.value })}
             sx={{ flex: 1, minWidth: 0 }}
@@ -187,10 +192,10 @@ export default function AircraftFiltersBar({
               ),
             }}
           />
-          <Tooltip title={mobileFiltersOpen ? "Hide filters" : "Show filters"}>
+          <Tooltip title={mobileFiltersOpen ? t("fleet.hideFilters") : t("fleet.showFilters")}>
             <IconButton
               onClick={() => setMobileFiltersOpen((v) => !v)}
-              aria-label="Toggle filters"
+              aria-label={t("fleet.showFilters")}
               sx={filterIconButtonSx(mobileFiltersOpen)}
             >
               <FilterList />
@@ -209,7 +214,10 @@ export default function AircraftFiltersBar({
         </Collapse>
 
         <Typography variant="caption" color="text.secondary" sx={{ mt: 1.5, display: "block" }}>
-          Showing {resultCount} of {totalCount} aircraft
+          {t("fleet.showingCount", {
+            result: formatNumber(resultCount, language),
+            total: formatNumber(totalCount, language),
+          })}
         </Typography>
       </Box>
     );
@@ -228,7 +236,7 @@ export default function AircraftFiltersBar({
       <Stack direction="row" spacing={1.5} alignItems="center" flexWrap="wrap" useFlexGap>
         <TextField
           size="small"
-          placeholder="Search callsign, airline, route..."
+          placeholder={t("fleet.searchDesktop")}
           value={filters.search}
           onChange={(e) => update({ search: e.target.value })}
           sx={{ flex: 1, minWidth: 200 }}
@@ -243,10 +251,10 @@ export default function AircraftFiltersBar({
 
         {filterSelects}
 
-        <Tooltip title={showAdvanced ? "Hide altitude filter" : "Show altitude filter"}>
+        <Tooltip title={showAdvanced ? t("fleet.hideAltitudeFilter") : t("fleet.showAltitudeFilter")}>
           <IconButton
             onClick={() => setShowAdvanced((v) => !v)}
-            aria-label="Toggle altitude filter"
+            aria-label={t("fleet.showAltitudeFilter")}
             sx={filterIconButtonSx(showAdvanced)}
           >
             <FilterList />
@@ -261,7 +269,7 @@ export default function AircraftFiltersBar({
       </Collapse>
 
       <Typography variant="caption" color="text.secondary" sx={{ mt: 1.5, display: "block" }}>
-        Showing {resultCount} of {totalCount} aircraft
+        {t("fleet.showingCount", { result: resultCount, total: totalCount })}
       </Typography>
     </Box>
   );

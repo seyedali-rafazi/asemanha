@@ -8,9 +8,11 @@ import {
 } from "@mui/material";
 import { useMap } from "react-map-gl/maplibre";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
 const LocateUser = () => {
+  const { t } = useTranslation();
   const { current: map } = useMap();
   const [loading, setLoading] = useState(false);
   const theme = useTheme();
@@ -70,10 +72,10 @@ const LocateUser = () => {
       if (data.latitude && data.longitude) {
         flyToPosition(data.longitude, data.latitude);
       } else {
-        toast.error("Location data not available");
+        toast.error(t("mapTools.locationUnavailable"));
       }
     } catch {
-      toast.error("Unable to determine your location");
+      toast.error(t("mapTools.locationError"));
     } finally {
       window.clearTimeout(timer);
       setLoading(false);
@@ -82,7 +84,7 @@ const LocateUser = () => {
 
   return (
     <Box>
-      <Tooltip title="Locate me" placement="left" arrow>
+      <Tooltip title={t("mapTools.locateMe")} placement="left" arrow>
         <IconButton
           onClick={handleLocate}
           disabled={loading}

@@ -18,6 +18,9 @@ import {
   Typography,
 } from "@mui/material";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { formatDigits, formatNumber } from "../../../../i18n/formatters";
+import { useLanguage } from "../../../../i18n/LanguageContext";
 import { useMap } from "react-map-gl/maplibre";
 import { useAircraft } from "../AircraftLayer/context/AircraftContext";
 import { useLiveAircraftEngine } from "../AircraftLayer/context/LiveAircraftContext";
@@ -53,6 +56,8 @@ function AircraftPopupContent({
   aircraft: Aircraft;
   onClose: () => void;
 }) {
+  const { t } = useTranslation();
+  const { language } = useLanguage();
   const { addTrack, removeTrack, hasTrack } = useAircraft();
   const trackExists = hasTrack(aircraft.id);
 
@@ -99,35 +104,35 @@ function AircraftPopupContent({
         <Stack direction="row" spacing={1} mb={1}>
           <Box sx={{ flex: 1, p: 0.75, borderRadius: 1.5, bgcolor: "rgba(255,255,255,0.06)", textAlign: "center" }}>
             <Terrain sx={{ color: "primary.main", fontSize: 14 }} />
-            <Typography variant="caption" display="block" fontSize="0.6rem" sx={{ color: popupMuted }}>Alt</Typography>
+            <Typography variant="caption" display="block" fontSize="0.6rem" sx={{ color: popupMuted }}>{t("popup.alt")}</Typography>
             <Typography variant="caption" fontWeight={700} sx={{ color: popupText }}>
-              {aircraft?.altitude_ft != null ? `${aircraft.altitude_ft.toLocaleString()} ft` : "—"}
+              {aircraft?.altitude_ft != null ? `${formatNumber(aircraft.altitude_ft, language)} ${t("common.ft")}` : "—"}
             </Typography>
           </Box>
           <Box sx={{ flex: 1, p: 0.75, borderRadius: 1.5, bgcolor: "rgba(255,255,255,0.06)", textAlign: "center" }}>
             <Speed sx={{ color: "primary.main", fontSize: 14 }} />
-            <Typography variant="caption" display="block" fontSize="0.6rem" sx={{ color: popupMuted }}>Speed</Typography>
+            <Typography variant="caption" display="block" fontSize="0.6rem" sx={{ color: popupMuted }}>{t("popup.speed")}</Typography>
             <Typography variant="caption" fontWeight={700} sx={{ color: popupText }}>
-              {aircraft?.speed_kts != null ? `${aircraft.speed_kts} kts` : "—"}
+              {aircraft?.speed_kts != null ? `${formatNumber(aircraft.speed_kts, language)} ${t("common.kts")}` : "—"}
             </Typography>
           </Box>
           <Box sx={{ flex: 1, p: 0.75, borderRadius: 1.5, bgcolor: "rgba(255,255,255,0.06)", textAlign: "center" }}>
             <Route sx={{ color: "primary.main", fontSize: 14 }} />
-            <Typography variant="caption" display="block" fontSize="0.6rem" sx={{ color: popupMuted }}>Hdg</Typography>
+            <Typography variant="caption" display="block" fontSize="0.6rem" sx={{ color: popupMuted }}>{t("popup.hdg")}</Typography>
             <Typography variant="caption" fontWeight={700} sx={{ color: popupText }}>
-              {aircraft?.heading_deg != null ? `${formatHeading(aircraft.heading_deg)}°` : "—"}
+              {aircraft?.heading_deg != null ? `${formatDigits(formatHeading(aircraft.heading_deg), language)}°` : "—"}
             </Typography>
           </Box>
         </Stack>
         <Divider sx={{ mb: 0.75 }} />
-        <InfoRow label="Flight ID" value={aircraft.id} />
-        <InfoRow label="Origin" value={aircraft.origin_city || "—"} />
-        <InfoRow label="Destination" value={aircraft.destination_city || "—"} />
+        <InfoRow label={t("popup.flightId")} value={aircraft.id} />
+        <InfoRow label={t("popup.origin")} value={aircraft.origin_city || "—"} />
+        <InfoRow label={t("popup.destination")} value={aircraft.destination_city || "—"} />
         <InfoRow
-          label="Position"
+          label={t("popup.position")}
           value={
             aircraft?.lat != null && aircraft?.lon != null
-              ? `${aircraft.lat.toFixed(3)}°, ${aircraft.lon.toFixed(3)}°`
+              ? formatDigits(`${aircraft.lat.toFixed(3)}°, ${aircraft.lon.toFixed(3)}°`, language)
               : "—"
           }
         />
@@ -148,7 +153,7 @@ function AircraftPopupContent({
           }}
           sx={{ mt: 1.25, py: 0.75, fontWeight: 600 }}
         >
-          {trackExists ? "Delete Drawn Track" : "Draw Track"}
+          {trackExists ? t("popup.deleteTrack") : t("popup.drawTrack")}
         </Button>
       </Box>
     </>
@@ -162,6 +167,8 @@ function AirportPopupContent({
   airport: Airport;
   onClose: () => void;
 }) {
+  const { t } = useTranslation();
+  const { language } = useLanguage();
   return (
     <>
       <Box
@@ -178,7 +185,7 @@ function AirportPopupContent({
             <Stack direction="row" spacing={0.5} alignItems="center" mb={0.5}>
               <Flight sx={{ color: "primary.main", fontSize: 18 }} />
               <Typography color="text.secondary" variant="subtitle2" fontWeight={700}>
-                {airport?.name || "Airport"}
+                {airport?.name || t("popup.airport")}
               </Typography>
             </Stack>
             <Typography variant="caption" color="text.secondary">
@@ -191,22 +198,25 @@ function AirportPopupContent({
         </Stack>
       </Box>
       <Box sx={{ px: 1.5, py: 1.25 }}>
-        <InfoRow label="IATA" value={airport?.iata || "—"} />
-        <InfoRow label="ICAO" value={airport?.icao || "—"} />
+        <InfoRow label={t("popup.iata")} value={airport?.iata || "—"} />
+        <InfoRow label={t("popup.icao")} value={airport?.icao || "—"} />
         <InfoRow
-          label="Elevation"
+          label={t("popup.elevation")}
           value={
             airport?.elevation_ft != null
-              ? `${airport.elevation_ft.toLocaleString()} ft`
+              ? `${formatNumber(airport.elevation_ft, language)} ${t("common.ft")}`
               : "—"
           }
         />
-        <InfoRow label="Runways" value={airport?.runways ?? "—"} />
         <InfoRow
-          label="Position"
+          label={t("popup.runways")}
+          value={airport?.runways != null ? formatNumber(airport.runways, language) : "—"}
+        />
+        <InfoRow
+          label={t("popup.position")}
           value={
             airport?.lat != null && airport?.lon != null
-              ? `${airport.lat.toFixed(3)}°, ${airport.lon.toFixed(3)}°`
+              ? formatDigits(`${airport.lat.toFixed(3)}°, ${airport.lon.toFixed(3)}°`, language)
               : "—"
           }
         />
@@ -222,6 +232,8 @@ function AntennaPopupContent({
   antenna: Antenna;
   onClose: () => void;
 }) {
+  const { t } = useTranslation();
+  const { language } = useLanguage();
   return (
     <>
       <Box
@@ -238,11 +250,11 @@ function AntennaPopupContent({
             <Stack direction="row" spacing={0.5} alignItems="center" mb={0.5}>
               <CellTower sx={{ color: "#a78bfa", fontSize: 18 }} />
               <Typography color="text.secondary" variant="subtitle2" fontWeight={700}>
-                {antenna?.name || "Antenna"}
+                {antenna?.name || t("popup.antenna")}
               </Typography>
             </Stack>
             <Chip
-              label={antenna?.type || "Antenna"}
+              label={antenna?.type || t("popup.antenna")}
               size="small"
               sx={{ height: 18, fontSize: "0.65rem", bgcolor: "#7c3aed", color: "#fff" }}
             />
@@ -253,19 +265,19 @@ function AntennaPopupContent({
         </Stack>
       </Box>
       <Box sx={{ px: 1.5, py: 1.25 }}>
-        <InfoRow label="Frequency" value={antenna?.frequency || "—"} />
+        <InfoRow label={t("popup.frequency")} value={antenna?.frequency || "—"} />
         <InfoRow
-          label="Range"
-          value={antenna?.range_km != null ? `${antenna.range_km} km` : "—"}
+          label={t("popup.range")}
+          value={antenna?.range_km != null ? `${formatNumber(antenna.range_km, language)} ${t("common.km")}` : "—"}
         />
-        <InfoRow label="Operator" value={antenna?.operator || "—"} />
-        {antenna?.country && <InfoRow label="Country" value={antenna.country} />}
-        <InfoRow label="Status" value={antenna?.status || "—"} />
+        <InfoRow label={t("popup.operator")} value={antenna?.operator || "—"} />
+        {antenna?.country && <InfoRow label={t("popup.country")} value={antenna.country} />}
+        <InfoRow label={t("popup.status")} value={antenna?.status || "—"} />
         <InfoRow
-          label="Position"
+          label={t("popup.position")}
           value={
             antenna?.lat != null && antenna?.lon != null
-              ? `${antenna.lat.toFixed(3)}°, ${antenna.lon.toFixed(3)}°`
+              ? formatDigits(`${antenna.lat.toFixed(3)}°, ${antenna.lon.toFixed(3)}°`, language)
               : "—"
           }
         />
@@ -387,10 +399,12 @@ export default function MapItemPopup() {
 
   return (
     <Box
-      sx={{
-        position: "absolute",
+      style={{
         left: position.left,
         top: position.top,
+      }}
+      sx={{
+        position: "absolute",
         width: POPUP_WIDTH,
         zIndex: 10,
         pointerEvents: "auto",

@@ -25,6 +25,7 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
+import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { useAuth } from "../../context/AuthContext";
@@ -90,6 +91,7 @@ const authFieldSx = {
 };
 
 export default function AuthPage() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const { user, isAuthenticated, isLoading, login, register, loginWithToken, logout } = useAuth();
 
@@ -108,7 +110,9 @@ export default function AuthPage() {
     const oauthError = searchParams.get("oauth_error");
     if (oauthError) {
       setErrorMessage(
-        OAUTH_ERROR_MESSAGES[oauthError] || "Google sign-in failed. Please try again."
+        t(`auth.oauthErrors.${oauthError}`, {
+          defaultValue: OAUTH_ERROR_MESSAGES[oauthError] || t("auth.oauthFailed"),
+        })
       );
       window.history.replaceState(null, "", window.location.pathname);
       return;
@@ -129,14 +133,16 @@ export default function AuthPage() {
     loginWithToken(accessToken)
       .then((loggedInUser) => {
         if (!cancelled) {
-          toast.success(`Welcome, ${loggedInUser.full_name || loggedInUser.email}`);
+          toast.success(
+            t("auth.welcome", { name: loggedInUser.full_name || loggedInUser.email })
+          );
           navigate("/", { replace: true });
         }
       })
       .catch((err) => {
         if (!cancelled) {
           setErrorMessage(
-            err instanceof Error ? err.message : "Failed to complete Google sign-in."
+            err instanceof Error ? err.message : t("auth.oauthCompleteFailed")
           );
           setOauthRedirecting(false);
         }
@@ -145,7 +151,7 @@ export default function AuthPage() {
     return () => {
       cancelled = true;
     };
-  }, [loginWithToken, navigate]);
+  }, [loginWithToken, navigate, t]);
 
   const handleGoogleContinue = () => {
     setErrorMessage(null);
@@ -164,17 +170,17 @@ export default function AuthPage() {
 
     const trimmedEmail = email.trim();
     if (!trimmedEmail || !password) {
-      setErrorMessage("Please enter your email and password.");
+      setErrorMessage(t("auth.enterEmailPassword"));
       return;
     }
 
     if (mode === "register") {
       if (password.length < 6) {
-        setErrorMessage("Password must be at least 6 characters.");
+        setErrorMessage(t("auth.passwordTooShort"));
         return;
       }
       if (password !== confirmPassword) {
-        setErrorMessage("Passwords do not match.");
+        setErrorMessage(t("auth.passwordsMismatch"));
         return;
       }
     }
@@ -183,14 +189,20 @@ export default function AuthPage() {
     try {
       if (mode === "login") {
         const loggedInUser = await login({ email: trimmedEmail, password });
-        toast.success(`Welcome back, ${loggedInUser.full_name || loggedInUser.email}`);
+        toast.success(
+          t("auth.welcomeBack", { name: loggedInUser.full_name || loggedInUser.email })
+        );
       } else {
         const registeredUser = await register({
           email: trimmedEmail,
           password,
           full_name: fullName.trim() || undefined,
         });
-        toast.success(`Account created! Welcome, ${registeredUser.full_name || registeredUser.email}`);
+        toast.success(
+          t("auth.accountCreated", {
+            name: registeredUser.full_name || registeredUser.email,
+          })
+        );
       }
       navigate("/", { replace: true });
     } catch (err) {
@@ -199,7 +211,7 @@ export default function AuthPage() {
       } else if (err instanceof Error) {
         setErrorMessage(err.message);
       } else {
-        setErrorMessage("Authentication failed. Please try again.");
+        setErrorMessage(t("auth.authFailed"));
       }
     } finally {
       setSubmitting(false);
@@ -208,7 +220,7 @@ export default function AuthPage() {
 
   const handleLogout = async () => {
     await logout();
-    toast.info("Signed out successfully");
+    toast.info(t("auth.signedOut"));
   };
 
   if (isLoading) {
@@ -273,14 +285,14 @@ export default function AuthPage() {
             }}
           />
           <Typography variant="h6" fontWeight={700} color="text.primary" sx={{ lineHeight: 1.2 }}>
-            Asemanyar
+            {t("app.name")}
           </Typography>
           <Typography variant="caption" color="text.secondary" sx={{ mt: 0.4 }}>
             {isAuthenticated
-              ? "Manage your account session"
+              ? t("auth.manageSession")
               : mode === "login"
-                ? "Sign in to access your flight workspace"
-                : "Create a new account to get started"}
+                ? t("auth.signInSubtitle")
+                : t("auth.registerSubtitle")}
           </Typography>
         </Box>
 
@@ -310,14 +322,14 @@ export default function AuthPage() {
               </Avatar>
               <Box sx={{ minWidth: 0, flex: 1 }}>
                 <Typography variant="subtitle1" fontWeight={700} noWrap>
-                  {user.full_name || "Asemanyar Pilot"}
+                  {user.full_name || t("auth.pilotFallback")}
                 </Typography>
                 <Typography variant="body2" color="text.secondary" noWrap>
                   {user.email}
                 </Typography>
                 <Chip
                   icon={<CheckCircleOutline sx={{ fontSize: 14 }} />}
-                  label="Signed In"
+                  label={t("auth.signedIn")}
                   size="small"
                   color="success"
                   variant="outlined"
@@ -334,7 +346,7 @@ export default function AuthPage() {
               onClick={() => navigate("/")}
               sx={{ textTransform: "none", fontWeight: 600, py: 1.2 }}
             >
-              Go to Live Map
+              {t("auth.goToLiveMap")}
             </Button>
 
             <Divider sx={{ borderColor: "rgba(255, 255, 255, 0.08)" }} />
@@ -347,7 +359,7 @@ export default function AuthPage() {
               onClick={handleLogout}
               sx={{ textTransform: "none", fontWeight: 600 }}
             >
-              Sign Out
+              {t("auth.signOut")}
             </Button>
           </Box>
         ) : (
@@ -378,8 +390,8 @@ export default function AuthPage() {
                 },
               }}
             >
-              <Tab value="login" label="Sign In" />
-              <Tab value="register" label="Create Account" />
+              <Tab value="login" label={t("auth.signInTab")} />
+              <Tab value="register" label={t("auth.createAccountTab")} />
             </Tabs>
 
             {errorMessage && (
@@ -391,7 +403,7 @@ export default function AuthPage() {
             <Box component="form" onSubmit={handleSubmit} sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
               {mode === "register" && (
                 <TextField
-                  label="Full Name (Optional)"
+                  label={t("auth.fullName")}
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   fullWidth
@@ -411,7 +423,7 @@ export default function AuthPage() {
               )}
 
               <TextField
-                label="Email Address"
+                label={t("auth.email")}
                 type="email"
                 required
                 value={email}
@@ -432,8 +444,8 @@ export default function AuthPage() {
               />
 
               <TextField
-                label="Password"
-                placeholder={mode === "register" ? "Minimum 6 characters" : undefined}
+                label={t("auth.password")}
+                placeholder={mode === "register" ? t("auth.minPasswordPlaceholder") : undefined}
                 type={showPassword ? "text" : "password"}
                 required
                 value={password}
@@ -455,7 +467,7 @@ export default function AuthPage() {
                           size="small"
                           edge="end"
                           onClick={() => setShowPassword((prev) => !prev)}
-                          aria-label={showPassword ? "Hide password" : "Show password"}
+                          aria-label={showPassword ? t("auth.hidePassword") : t("auth.showPassword")}
                         >
                           {showPassword ? <VisibilityOff fontSize="small" /> : <Visibility fontSize="small" />}
                         </IconButton>
@@ -467,7 +479,7 @@ export default function AuthPage() {
 
               {mode === "register" && (
                 <TextField
-                  label="Confirm Password"
+                  label={t("auth.confirmPassword")}
                   type={showPassword ? "text" : "password"}
                   required
                   value={confirmPassword}
@@ -504,9 +516,9 @@ export default function AuthPage() {
                 {submitting ? (
                   <CircularProgress size={20} color="inherit" />
                 ) : mode === "login" ? (
-                  "Sign In"
+                  t("auth.signInTab")
                 ) : (
-                  "Sign Up & Continue"
+                  t("auth.signUpContinue")
                 )}
               </Button>
             </Box>
@@ -521,7 +533,7 @@ export default function AuthPage() {
               }}
             >
               <Typography variant="caption" color="text.secondary" sx={{ px: 1 }}>
-                or
+                {t("common.or")}
               </Typography>
             </Divider>
 
@@ -548,7 +560,7 @@ export default function AuthPage() {
                 },
               }}
             >
-              {oauthRedirecting ? "Connecting to Google..." : "Continue with Google"}
+              {oauthRedirecting ? t("auth.connectingGoogle") : t("auth.continueGoogle")}
             </Button>
 
             <Box sx={{ mt: 1.5, textAlign: "center" }}>
@@ -559,7 +571,7 @@ export default function AuthPage() {
                 onClick={() => navigate("/")}
                 sx={{ color: "text.secondary", textTransform: "none" }}
               >
-                Back to Map
+                {t("auth.backToMap")}
               </Button>
             </Box>
           </>

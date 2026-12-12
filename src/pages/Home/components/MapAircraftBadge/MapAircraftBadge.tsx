@@ -1,12 +1,17 @@
 import { AirplanemodeActive } from "@mui/icons-material";
 import { Paper, Tooltip, Typography } from "@mui/material";
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { formatNumber } from "../../../../i18n/formatters";
+import { useLanguage } from "../../../../i18n/LanguageContext";
 import { useMap } from "react-map-gl/maplibre";
 import { useLiveAircraftEngine } from "../AircraftLayer/context/LiveAircraftContext";
 import { useMapLayers } from "../../context/MapLayersContext";
 import { useSpatialFilter } from "../../context/SpatialFilterContext";
 
 export default function MapAircraftBadge() {
+  const { t } = useTranslation();
+  const { language } = useLanguage();
   const { current: mapRef } = useMap();
   const { getSnapshot } = useLiveAircraftEngine();
   const { isItemVisible } = useMapLayers();
@@ -46,7 +51,7 @@ export default function MapAircraftBadge() {
   }, [mapRef, getSnapshot, isItemVisible, matchesSpatialFilter]);
 
   return (
-    <Tooltip title="Aircraft in current view" placement="left" arrow>
+    <Tooltip title={t("mapTools.aircraftInView")} placement="left" arrow>
       <Paper
         elevation={4}
         sx={{
@@ -65,7 +70,7 @@ export default function MapAircraftBadge() {
       >
         <AirplanemodeActive sx={{ fontSize: 16, transform: "rotate(45deg)" }} />
         <Typography sx={{ fontSize: "0.8rem", fontWeight: 700 }}>
-          {count}
+          {formatNumber(count, language)}
         </Typography>
       </Paper>
     </Tooltip>

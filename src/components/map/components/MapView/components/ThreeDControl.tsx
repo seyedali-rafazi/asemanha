@@ -1,9 +1,11 @@
 import { Box, Tooltip, IconButton, useTheme } from "@mui/material";
 import ThreeDRotationIcon from "@mui/icons-material/ThreeDRotation";
 import { useState, useEffect } from "react";
+import { useTranslation } from "react-i18next";
 import { useMap } from "react-map-gl/maplibre";
 
 const ThreeDControl = () => {
+  const { t } = useTranslation();
   const theme = useTheme();
   const [is3D, setIs3D] = useState(false);
   const { current: map } = useMap();
@@ -45,7 +47,7 @@ const ThreeDControl = () => {
   return (
     <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
       <Tooltip
-        title={is3D ? "Switch to 2D View" : "Switch to 3D View"}
+        title={is3D ? t("mapTools.switchTo2D") : t("mapTools.switchTo3D")}
         placement="left"
         arrow
       >

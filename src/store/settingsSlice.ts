@@ -1,9 +1,11 @@
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
+import type { AppLanguage } from "../i18n";
 import type { MapStyleId } from "./mapStyles";
 
 export type MapProjection = "mercator" | "globe";
 
 export interface SettingsState {
+  language: AppLanguage;
   mapStyleId: MapStyleId;
   mapProjection: MapProjection;
   airplaneSize: number;
@@ -11,6 +13,7 @@ export interface SettingsState {
 }
 
 const initialState: SettingsState = {
+  language: "en",
   mapStyleId: "balad",
   mapProjection: "mercator",
   airplaneSize: 32,
@@ -21,6 +24,9 @@ const settingsSlice = createSlice({
   name: "settings",
   initialState,
   reducers: {
+    setLanguage(state, action: PayloadAction<AppLanguage>) {
+      state.language = action.payload;
+    },
     setMapStyleId(state, action: PayloadAction<MapStyleId>) {
       state.mapStyleId = action.payload;
     },
@@ -40,6 +46,7 @@ const settingsSlice = createSlice({
 });
 
 export const {
+  setLanguage,
   setMapStyleId,
   setMapProjection,
   setAirplaneSize,

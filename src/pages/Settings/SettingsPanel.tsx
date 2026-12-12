@@ -2,6 +2,7 @@ import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import MapIcon from "@mui/icons-material/Map";
 import PublicIcon from "@mui/icons-material/Public";
 import LockIcon from "@mui/icons-material/Lock";
+import TranslateIcon from "@mui/icons-material/Translate";
 import AirplanemodeActiveIcon from "@mui/icons-material/AirplanemodeActive";
 import {
   Accordion,
@@ -17,6 +18,10 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
+import { useTranslation } from "react-i18next";
+import { formatDigits } from "../../i18n/formatters";
+import { useLanguage } from "../../i18n/LanguageContext";
+import type { AppLanguage } from "../../i18n";
 import { useGlobeProjection } from "../../hooks/useGlobeProjection";
 import { MAP_STYLE_OPTIONS, type MapStyleId } from "../../store/mapStyles";
 import {
@@ -28,6 +33,8 @@ import {
 import { useAppDispatch, useAppSelector } from "../../store/hooks";
 
 export default function SettingsPanel() {
+  const { t } = useTranslation();
+  const { language, switchLanguage } = useLanguage();
   const dispatch = useAppDispatch();
   const { mapStyleId, airplaneSize, showAirplaneAltitude } =
     useAppSelector((state) => state.settings);
@@ -47,11 +54,77 @@ export default function SettingsPanel() {
     setProjection(value);
   };
 
+  const handleLanguageChange = (
+    _: React.MouseEvent<HTMLElement>,
+    value: AppLanguage | null
+  ) => {
+    if (!value) return;
+    switchLanguage(value);
+  };
+
   return (
     <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-        Manage map appearance and aircraft display options.
+        {t("settings.description")}
       </Typography>
+
+      <Accordion
+        defaultExpanded
+        disableGutters
+        elevation={0}
+        sx={{
+          bgcolor: "transparent",
+          "&:before": { display: "none" },
+          border: "1px solid",
+          borderColor: "divider",
+          borderRadius: "10px !important",
+          overflow: "hidden",
+        }}
+      >
+        <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+          <TranslateIcon fontSize="small" sx={{ mr: 1.5, color: "primary.light" }} />
+          <Typography variant="subtitle2">{t("settings.language.title")}</Typography>
+        </AccordionSummary>
+        <AccordionDetails>
+          <Typography variant="caption" color="text.secondary" sx={{ mb: 1.5, display: "block" }}>
+            {t("settings.language.subtitle")}
+          </Typography>
+          <ToggleButtonGroup
+            value={language}
+            exclusive
+            fullWidth
+            size="small"
+            onChange={handleLanguageChange}
+            sx={{
+              gap: 0.5,
+              "& .MuiToggleButtonGroup-grouped": {
+                textTransform: "none",
+                fontSize: "0.78rem",
+                fontWeight: 600,
+                m: 0,
+                border: "1px solid",
+                borderColor: "divider",
+                borderRadius: "8px",
+                "&:not(:first-of-type)": {
+                  ml: 0,
+                  borderLeft: "1px solid",
+                  borderColor: "divider",
+                  borderRadius: "8px",
+                },
+                "&:not(:last-of-type)": {
+                  borderRadius: "8px",
+                },
+                "&.Mui-selected": {
+                  borderColor: "primary.main",
+                },
+              },
+            }}
+          >
+            <ToggleButton value="en">{t("settings.language.en")}</ToggleButton>
+            <ToggleButton value="fa">{t("settings.language.fa")}</ToggleButton>
+          </ToggleButtonGroup>
+        </AccordionDetails>
+      </Accordion>
 
       <Accordion
         disableGutters
@@ -67,11 +140,11 @@ export default function SettingsPanel() {
       >
         <AccordionSummary expandIcon={<ExpandMoreIcon />}>
           <MapIcon fontSize="small" sx={{ mr: 1.5, color: "primary.light" }} />
-          <Typography variant="subtitle2">Map Style</Typography>
+          <Typography variant="subtitle2">{t("settings.mapStyle.title")}</Typography>
         </AccordionSummary>
         <AccordionDetails>
           <Typography variant="caption" color="text.secondary" sx={{ mb: 1.5, display: "block" }}>
-            Choose the base map tile style.
+            {t("settings.mapStyle.subtitle")}
           </Typography>
           <ToggleButtonGroup
             value={mapStyleId}
@@ -112,7 +185,7 @@ export default function SettingsPanel() {
           >
             {MAP_STYLE_OPTIONS.map((style) => (
               <ToggleButton key={style.id} value={style.id}>
-                {style.label}
+                {t(`settings.mapStyle.${style.id}`, style.label)}
               </ToggleButton>
             ))}
           </ToggleButtonGroup>
@@ -121,7 +194,7 @@ export default function SettingsPanel() {
 
           <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", mb: 1 }}>
             <Typography variant="caption" color="text.secondary">
-              Map Projection
+              {t("settings.mapStyle.projection")}
             </Typography>
             {!isAuthenticated && (
               <Typography
@@ -135,7 +208,7 @@ export default function SettingsPanel() {
                 }}
               >
                 <LockIcon sx={{ fontSize: 12 }} />
-                Login for Globe
+                {t("settings.mapStyle.loginForGlobe")}
               </Typography>
             )}
           </Box>
@@ -184,11 +257,11 @@ export default function SettingsPanel() {
               >
                 <ToggleButton value="mercator">
                   <MapIcon sx={{ fontSize: 15 }} />
-                  Flat
+                  {t("settings.mapStyle.flat")}
                 </ToggleButton>
                 <ToggleButton value="globe">
                   <PublicIcon sx={{ fontSize: 15 }} />
-                  Globe
+                  {t("settings.mapStyle.globe")}
                   {!isAuthenticated && (
                     <LockIcon sx={{ fontSize: 13, color: "warning.light" }} />
                   )}
@@ -216,12 +289,14 @@ export default function SettingsPanel() {
             fontSize="small"
             sx={{ mr: 1.5, color: "primary.light" }}
           />
-          <Typography variant="subtitle2">Airplane Settings</Typography>
+          <Typography variant="subtitle2">{t("settings.airplane.title")}</Typography>
         </AccordionSummary>
         <AccordionDetails sx={{ display: "flex", flexDirection: "column", gap: 2.5 }}>
           <Box>
             <Typography variant="caption" color="text.secondary">
-              Icon size: {airplaneSize}px
+              {t("settings.airplane.iconSize", {
+                size: formatDigits(airplaneSize, language),
+              })}
             </Typography>
             <Slider
               value={airplaneSize}
@@ -232,6 +307,7 @@ export default function SettingsPanel() {
               max={64}
               step={2}
               valueLabelDisplay="auto"
+              valueLabelFormat={(v) => formatDigits(v, language)}
               size="small"
             />
           </Box>
@@ -248,7 +324,7 @@ export default function SettingsPanel() {
             }
             label={
               <Typography variant="body2">
-                Show altitude labels
+                {t("settings.airplane.showAltitude")}
               </Typography>
             }
           />

@@ -20,7 +20,9 @@ import {
   type ReactNode,
 } from "react";
 import { flushSync } from "react-dom";
+import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router-dom";
+import { useLanguage } from "../../../i18n/LanguageContext";
 
 export const COLLAPSED_WIDTH = 76;
 export const EXPANDED_WIDTH = 364;
@@ -79,6 +81,8 @@ interface SidebarProviderProps {
 export const SidebarProvider = ({ children, config }: SidebarProviderProps) => {
   const navigate = useNavigate();
   const location = useLocation();
+  const { t } = useTranslation();
+  const { isRtl } = useLanguage();
 
   const [isExpanded, setIsExpanded] = useState(false);
   const [activeComponentId, setActiveComponentId] = useState<string | null>(null);
@@ -157,7 +161,7 @@ export const SidebarProvider = ({ children, config }: SidebarProviderProps) => {
         textAlign: "center",
         fontSize: "0.56rem",
         fontWeight: 700,
-        letterSpacing: "0.09em",
+        letterSpacing: isRtl ? 0 : "0.09em",
         color: "rgba(255, 255, 255, 0.36)",
         lineHeight: 1.4,
         mb: 0.5,
@@ -183,7 +187,7 @@ export const SidebarProvider = ({ children, config }: SidebarProviderProps) => {
         const isActive = isRouteActive || isPanelActive || (!disabled && Boolean(item.active));
 
         const tooltipTitle = disabled
-          ? item.disabledTooltip || `${item.textButton} is only available on Home`
+          ? item.disabledTooltip || t("sidebar.onlyOnHome", { item: item.textButton })
           : item.tooltip || "";
 
         const buttonNode = (
@@ -303,7 +307,7 @@ export const SidebarProvider = ({ children, config }: SidebarProviderProps) => {
         return (
           <ListItem key={item.id} disablePadding sx={{ display: "block", mb: 0.6 }}>
             {tooltipTitle ? (
-              <Tooltip title={tooltipTitle} placement="right" arrow>
+              <Tooltip title={tooltipTitle} placement={isRtl ? "left" : "right"} arrow>
                 <Box component="span" sx={{ display: "block" }}>
                   {buttonNode}
                 </Box>
@@ -363,7 +367,7 @@ export const SidebarProvider = ({ children, config }: SidebarProviderProps) => {
             <Box>
               {pageItems.length > 0 && (
                 <Box>
-                  {renderSectionLabel("PAGES")}
+                  {renderSectionLabel(t("sidebar.sections.pages"))}
                   {renderList(pageItems)}
                 </Box>
               )}
@@ -380,7 +384,7 @@ export const SidebarProvider = ({ children, config }: SidebarProviderProps) => {
 
               {toolItems.length > 0 && (
                 <Box>
-                  {renderSectionLabel("MAP")}
+                  {renderSectionLabel(t("sidebar.sections.map"))}
                   {renderList(toolItems)}
                 </Box>
               )}
@@ -394,15 +398,28 @@ export const SidebarProvider = ({ children, config }: SidebarProviderProps) => {
                   borderColor: "rgba(255, 255, 255, 0.08)",
                 }}
               />
-              {renderSectionLabel("ACCOUNT")}
+              {renderSectionLabel(t("sidebar.sections.account"))}
               {renderList(bottomItems)}
             </Box>
           </Box>
 
           <Box
+            style={{
+              left: isRtl ? "auto" : COLLAPSED_WIDTH,
+              right: isRtl ? COLLAPSED_WIDTH : "auto",
+              transform: isExpanded
+                ? "translateX(0)"
+                : isRtl
+                  ? `translateX(${PANEL_WIDTH}px)`
+                  : `translateX(-${PANEL_WIDTH}px)`,
+              boxShadow: isExpanded
+                ? isRtl
+                  ? "-8px 0 32px rgba(0,0,0,0.45)"
+                  : "8px 0 32px rgba(0,0,0,0.45)"
+                : "none",
+            }}
             sx={{
               position: "fixed",
-              left: COLLAPSED_WIDTH,
               top: 0,
               bottom: 0,
               width: PANEL_WIDTH,
@@ -412,8 +429,6 @@ export const SidebarProvider = ({ children, config }: SidebarProviderProps) => {
               bgcolor: "#1a1d1f",
               borderRight: "1px solid",
               borderColor: "rgba(255, 255, 255, 0.08)",
-              boxShadow: isExpanded ? "8px 0 32px rgba(0,0,0,0.45)" : "none",
-              transform: isExpanded ? "translateX(0)" : `translateX(-${PANEL_WIDTH}px)`,
               visibility: isExpanded ? "visible" : "hidden",
               transition:
                 "transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.3s ease, visibility 0.3s",

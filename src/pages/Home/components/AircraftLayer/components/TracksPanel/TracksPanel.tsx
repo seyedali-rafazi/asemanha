@@ -8,10 +8,12 @@ import {
   Typography,
 } from "@mui/material";
 import { useEffect, useMemo, useRef } from "react";
+import { useTranslation } from "react-i18next";
 import { useAircraft } from "../../context/AircraftContext";
 import { useLiveAircraftEngine } from "../../context/LiveAircraftContext";
 
 export default function TracksPanel() {
+  const { t } = useTranslation();
   const { tracks, toggleTrackVisibility, removeTrack } = useAircraft();
   const { getAircraftById } = useLiveAircraftEngine();
   const listRef = useRef<HTMLUListElement>(null);
@@ -38,10 +40,10 @@ export default function TracksPanel() {
     return (
       <Box sx={{ textAlign: "center", py: 4 }}>
         <Typography variant="body2" color="text.secondary">
-          No tracks drawn yet.
+          {t("tracks.emptyTitle")}
         </Typography>
         <Typography variant="caption" color="text.secondary" sx={{ mt: 1, display: "block" }}>
-          Click an airplane and press Draw Track.
+          {t("tracks.emptySubtitle")}
         </Typography>
       </Box>
     );
@@ -74,7 +76,7 @@ export default function TracksPanel() {
                   size="small"
                   onClick={() => toggleTrackVisibility(track.aircraftId)}
                   sx={{ color: track.visible ? "primary.main" : "text.secondary" }}
-                  title={track.visible ? "Hide track" : "Show track"}
+                  title={track.visible ? t("tracks.hideTrack") : t("tracks.showTrack")}
                 >
                   {track.visible ? (
                     <Visibility fontSize="small" />
@@ -87,7 +89,7 @@ export default function TracksPanel() {
                   size="small"
                   onClick={() => removeTrack(track.aircraftId)}
                   sx={{ color: "error.main" }}
-                  title="Remove track"
+                  title={t("tracks.removeTrack")}
                 >
                   <Delete fontSize="small" />
                 </IconButton>
@@ -105,7 +107,7 @@ export default function TracksPanel() {
                 <Typography variant="caption" color="text.secondary">
                   {aircraft
                     ? `${aircraft.origin_city} → ${aircraft.destination_city}`
-                    : "Live route track"}
+                    : t("tracks.liveRouteTrack")}
                 </Typography>
               }
             />
