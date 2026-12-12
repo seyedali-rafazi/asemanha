@@ -29,6 +29,23 @@ declare global {
 
 const BANNER_DISMISS_KEY = "ase:pwa-banner-dismissed-at";
 const BANNER_DISMISS_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
+const INSTALLED_FLAG_KEY = "ase:pwa-installed";
+
+function readInstalledFlag(): boolean {
+  try {
+    return localStorage.getItem(INSTALLED_FLAG_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function writeInstalledFlag() {
+  try {
+    localStorage.setItem(INSTALLED_FLAG_KEY, "1");
+  } catch {
+    // Ignore storage failures
+  }
+}
 
 function detectStandalone(): boolean {
   if (typeof window === "undefined") return false;
@@ -104,7 +121,9 @@ export function PwaProvider({ children }: { children: ReactNode }) {
   );
   const [installDialogOpen, setInstallDialogOpen] = useState(false);
   const [isBannerDismissed, setIsBannerDismissed] =
-    useState<boolean>(readBannerDismissed);
+    useState<boolean>(
+      () => readBannerDismissed() || readInstalledFlag() || detectStandalone()
+    );
 
   const isIos = useMemo(() => detectIos(), []);
   const isAndroid = useMemo(() => detectAndroid(), []);
@@ -138,7 +157,11 @@ export function PwaProvider({ children }: { children: ReactNode }) {
       setDeferredPrompt(promptEvent);
     };
 
+    if (detectStandalone()) writeInstalledFlag();
+
     const handleAppInstalled = () => {
+      writeInstalledFlag();
+      setIsBannerDismissed(true);
       setIsInstalled(true);
       window.__ASE_DEFERRED_INSTALL_PROMPT__ = null;
       setDeferredPrompt(null);
@@ -148,6 +171,7 @@ export function PwaProvider({ children }: { children: ReactNode }) {
 
     const standaloneQuery = window.matchMedia("(display-mode: standalone)");
     const handleDisplayModeChange = () => {
+      if (detectStandalone()) writeInstalledFlag();
       setIsInstalled(detectStandalone());
     };
 
@@ -239,9 +263,12 @@ export function PwaProvider({ children }: { children: ReactNode }) {
         window.__ASE_DEFERRED_INSTALL_PROMPT__ = null;
         setDeferredPrompt(null);
         if (outcome === "accepted") {
+          writeInstalledFlag();
+          setIsBannerDismissed(true);
           setInstallDialogOpen(false);
           return "accepted";
         }
+        dismissBanner();
         return "dismissed";
       } catch {
         // Prompt was already consumed or blocked by browser — fall back to manual guide
@@ -255,7 +282,7 @@ export function PwaProvider({ children }: { children: ReactNode }) {
     // Fallback: open manual install guide (iOS Safari, Firefox, etc.)
     setInstallDialogOpen(true);
     return "manual";
-  }, [deferredPrompt, isInstalled]);
+  }, [deferredPrompt, isInstalled, dismissBanner]);
 
   const value = useMemo<PwaContextValue>(
     () => ({
