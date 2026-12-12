@@ -321,5 +321,32 @@
     "uploadPhoto": "Upload Photo",
     "eraseModeOn": "Erase Mode: ON",
     "eraseTool": "Erase Tool"
+  },
+  "pwa": {
+    "bannerTitle": "Install Asemanyar App",
+    "bannerSubtitle": "Fast, full-screen native experience",
+    "installButton": "Install",
+    "installNow": "Install App",
+    "dialogTitle": "Install Asemanyar App",
+    "dialogSubtitle": "Install Asemanyar as a standalone native-like app on your phone or desktop.",
+    "benefitFullscreen": "Full-screen experience without browser address bar",
+    "benefitHomeScreen": "Dedicated icon on your home screen & app drawer",
+    "benefitFastLaunch": "Faster launch & reliable offline app shell",
+    "alreadyInstalled": "App is installed",
+    "iosGuideTitle": "How to install on iPhone / iPad (Safari)",
+    "iosStep1": "1. Tap the Share icon at the bottom of Safari.",
+    "iosStep2": "2. Scroll down and tap \"Add to Home Screen\".",
+    "iosStep3": "3. Tap \"Add\" in the top right to install.",
+    "androidGuideTitle": "How to install on Android",
+    "androidGuideBody": "Open your browser menu (three dots) and tap \"Install app\" or \"Add to Home screen\" to install the native WebAPK.",
+    "desktopGuideTitle": "How to install on Desktop",
+    "desktopGuideBody": "Click the install icon in the Chrome/Edge address bar, or open the browser menu and choose \"Install Asemanyar\".",
+    "settingsTitle": "App Installation (PWA)",
+    "settingsSubtitle": "Install as a standalone app on Android, iOS, or Desktop.",
+    "installedToast": "Asemanyar app installed successfully!",
+    "updateAvailable": "A new version of Asemanyar is ready.",
+    "updateNow": "Update Now",
+    "offlineToast": "You are offline — cached app shell active.",
+    "onlineToast": "Back online."
   }
 }

@@ -31,6 +31,9 @@ import {
   type SidebarItemConfig,
 } from "./components/utils/Sidebar/SidebarProvider";
 import { AuthProvider, useAuth } from "./context/AuthContext";
+import { PwaProvider } from "./context/PwaContext";
+import PwaInstallBanner from "./components/pwa/PwaInstallBanner";
+import PwaInstallDialog from "./components/pwa/PwaInstallDialog";
 import { AircraftProvider } from "./pages/Home/components/AircraftLayer/context/AircraftContext";
 import {
   LiveAircraftProvider,
@@ -320,6 +323,8 @@ function AppContent() {
           </Route>
         </Routes>
       </SidebarProvider>
+      <PwaInstallBanner />
+      <PwaInstallDialog />
     </>
   );
 }
@@ -330,19 +335,21 @@ export default function App() {
       <Provider store={store}>
         <PersistGate loading={null} persistor={persistor}>
           <LanguageProvider>
-            <QueryClientProvider client={queryClient}>
-              <AuthProvider>
-                <LiveAircraftProvider>
-                  <AircraftProvider>
-                    <MapLayersProvider>
-                      <SpatialFilterProvider>
-                        <AppContent />
-                      </SpatialFilterProvider>
-                    </MapLayersProvider>
-                  </AircraftProvider>
-                </LiveAircraftProvider>
-              </AuthProvider>
-            </QueryClientProvider>
+            <PwaProvider>
+              <QueryClientProvider client={queryClient}>
+                <AuthProvider>
+                  <LiveAircraftProvider>
+                    <AircraftProvider>
+                      <MapLayersProvider>
+                        <SpatialFilterProvider>
+                          <AppContent />
+                        </SpatialFilterProvider>
+                      </MapLayersProvider>
+                    </AircraftProvider>
+                  </LiveAircraftProvider>
+                </AuthProvider>
+              </QueryClientProvider>
+            </PwaProvider>
           </LanguageProvider>
         </PersistGate>
       </Provider>

@@ -321,5 +321,32 @@
     "uploadPhoto": "بارگذاری تصویر",
     "eraseModeOn": "حالت پاک‌کن: روشن",
     "eraseTool": "ابزار پاک‌کن"
+  },
+  "pwa": {
+    "bannerTitle": "نصب اپلیکیشن آسمان‌یار",
+    "bannerSubtitle": "تجربه تمام‌صفحه و سریع مانند اپ بومی",
+    "installButton": "نصب اپ",
+    "installNow": "نصب اپلیکیشن",
+    "dialogTitle": "نصب اپلیکیشن آسمان‌یار",
+    "dialogSubtitle": "آسمان‌یار را مانند یک اپلیکیشن بومی روی موبایل یا دسکتاپ نصب کنید.",
+    "benefitFullscreen": "اجرای تمام‌صفحه بدون نوار آدرس مرورگر",
+    "benefitHomeScreen": "آیکون اختصاصی در صفحه اصلی گوشی و دسکتاپ",
+    "benefitFastLaunch": "اجرای سریع‌تر و دسترسی پایدار در شبکه‌های ضعیف",
+    "alreadyInstalled": "اپلیکیشن نصب شده است",
+    "iosGuideTitle": "راهنمای نصب در آیفون و آیپد (Safari)",
+    "iosStep1": "۱. در پایین صفحه روی آیکون اشتراک‌گذاری (Share) بزنید.",
+    "iosStep2": "۲. گزینه «Add to Home Screen» را انتخاب کنید.",
+    "iosStep3": "۳. در بالا سمت راست روی «Add» بزنید تا اپ نصب شود.",
+    "androidGuideTitle": "راهنمای نصب در اندروید",
+    "androidGuideBody": "منوی مرورگر (سه نقطه بالا) را باز کرده و گزینه «Install app» یا «Add to Home screen» را بزنید تا نسخه نصبی نصب شود.",
+    "desktopGuideTitle": "راهنمای نصب در دسکتاپ",
+    "desktopGuideBody": "روی آیکون نصب در نوار آدرس مرورگر (Chrome یا Edge) کلیک کنید یا از منوی مرورگر گزینه «Install Asemanyar» را انتخاب کنید.",
+    "settingsTitle": "نصب اپلیکیشن (PWA)",
+    "settingsSubtitle": "نصب به عنوان اپلیکیشن مستقل روی گوشی (اندروید / iOS) و دسکتاپ.",
+    "installedToast": "اپلیکیشن آسمان‌یار با موفقیت نصب شد!",
+    "updateAvailable": "نسخه جدید آسمان‌یار آماده است.",
+    "updateNow": "به‌روزرسانی",
+    "offlineToast": "اتصال اینترنت قطع شد — حالت آفلاین فعال است.",
+    "onlineToast": "اتصال اینترنت برقرار شد."
   }
 }

@@ -4,11 +4,16 @@ import PublicIcon from "@mui/icons-material/Public";
 import LockIcon from "@mui/icons-material/Lock";
 import TranslateIcon from "@mui/icons-material/Translate";
 import AirplanemodeActiveIcon from "@mui/icons-material/AirplanemodeActive";
+import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
+import InstallMobileIcon from "@mui/icons-material/InstallMobile";
+import SystemUpdateAltIcon from "@mui/icons-material/SystemUpdateAlt";
 import {
   Accordion,
   AccordionDetails,
   AccordionSummary,
   Box,
+  Button,
+  Chip,
   Divider,
   FormControlLabel,
   Slider,
@@ -31,10 +36,12 @@ import {
   type MapProjection,
 } from "../../store/settingsSlice";
 import { useAppDispatch, useAppSelector } from "../../store/hooks";
+import { usePwa } from "../../context/PwaContext";
 
 export default function SettingsPanel() {
   const { t } = useTranslation();
   const { language, switchLanguage } = useLanguage();
+  const { isInstalled, needRefresh, promptInstall, applyUpdate } = usePwa();
   const dispatch = useAppDispatch();
   const { mapStyleId, airplaneSize, showAirplaneAltitude } =
     useAppSelector((state) => state.settings);
@@ -328,6 +335,79 @@ export default function SettingsPanel() {
               </Typography>
             }
           />
+        </AccordionDetails>
+      </Accordion>
+
+      <Accordion
+        disableGutters
+        elevation={0}
+        sx={{
+          bgcolor: "transparent",
+          "&:before": { display: "none" },
+          border: "1px solid",
+          borderColor: "divider",
+          borderRadius: "10px !important",
+          overflow: "hidden",
+        }}
+      >
+        <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+          <InstallMobileIcon
+            fontSize="small"
+            sx={{ mr: 1.5, color: "primary.light" }}
+          />
+          <Typography variant="subtitle2">{t("pwa.settingsTitle")}</Typography>
+        </AccordionSummary>
+        <AccordionDetails sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
+          <Typography variant="caption" color="text.secondary">
+            {t("pwa.settingsSubtitle")}
+          </Typography>
+
+          {isInstalled ? (
+            <Chip
+              icon={<CheckCircleOutlineIcon sx={{ fontSize: 16 }} />}
+              label={t("pwa.alreadyInstalled")}
+              color="success"
+              variant="outlined"
+              size="small"
+              sx={{ alignSelf: "flex-start", fontWeight: 600 }}
+            />
+          ) : (
+            <Button
+              variant="contained"
+              size="small"
+              fullWidth
+              startIcon={<InstallMobileIcon sx={{ fontSize: 17 }} />}
+              onClick={() => {
+                void promptInstall();
+              }}
+              sx={{
+                borderRadius: 2,
+                textTransform: "none",
+                fontWeight: 600,
+              }}
+            >
+              {t("pwa.installNow")}
+            </Button>
+          )}
+
+          {needRefresh && (
+            <Button
+              variant="outlined"
+              size="small"
+              fullWidth
+              startIcon={<SystemUpdateAltIcon sx={{ fontSize: 17 }} />}
+              onClick={() => {
+                void applyUpdate();
+              }}
+              sx={{
+                borderRadius: 2,
+                textTransform: "none",
+                fontWeight: 600,
+              }}
+            >
+              {t("pwa.updateNow")}
+            </Button>
+          )}
         </AccordionDetails>
       </Accordion>
     </Box>
