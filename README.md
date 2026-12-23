@@ -1,10 +1,12 @@
 <div align="center">
 
-# Asemanyar (آسمان‌یار)
+<img src="./public/Asemanyar-logo.png" alt="Asemanyar Logo" width="140" />
+
+# Asemanyar (آسمان‌یار) — Frontend
 
 **Next-generation flight tracking, airspace surveillance, and interactive aviation mapping platform**
 
-Real-time telemetry streaming, high-frequency flight interpolation, rich tactical drawing tools, and layered geospatial data — built with React, MapLibre GL, deck.gl, and FastAPI.
+Real-time telemetry streaming, high-frequency flight interpolation, bilingual EN/FA (RTL) UI, PWA support, 3D globe projection, rich tactical drawing tools, and layered geospatial data — built with React 19, TypeScript, MapLibre GL, and deck.gl.
 
 [![React](https://img.shields.io/badge/React-19-61dafb?logo=react&logoColor=white)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178c6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
@@ -12,8 +14,8 @@ Real-time telemetry streaming, high-frequency flight interpolation, rich tactica
 [![MapLibre GL](https://img.shields.io/badge/MapLibre%20GL-5-29323c?logo=maplibre&logoColor=white)](https://maplibre.org/)
 [![deck.gl](https://img.shields.io/badge/deck.gl-9-29323c)](https://deck.gl/)
 [![MUI](https://img.shields.io/badge/MUI-7-007fff?logo=mui&logoColor=white)](https://mui.com/)
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.110+-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
-[![Python](https://img.shields.io/badge/Python-3.10+-3776ab?logo=python&logoColor=white)](https://www.python.org/)
+[![PWA](https://img.shields.io/badge/PWA-Enabled-5a0fc8?logo=pwa&logoColor=white)](https://web.dev/progressive-web-apps/)
+[![i18next](https://img.shields.io/badge/i18next-EN%20%7C%20FA%20(RTL)-26a69a?logo=i18next&logoColor=white)](https://www.i18next.com/)
 
 </div>
 
@@ -29,40 +31,42 @@ Real-time telemetry streaming, high-frequency flight interpolation, rich tactica
 
 ## Overview
 
-**Asemanyar** ("Sky Companion") is an interactive aviation map and situational awareness platform centered on Iranian and Middle Eastern airspace. It delivers real-time flight tracking, airport traffic, and ground radar sensor coverage through a dark-themed geospatial interface.
+**Asemanyar** ("Sky Companion") is an interactive aviation map and situational awareness platform focused on Iranian, Middle Eastern, and global airspace. It delivers live flight tracking, airport traffic, and ground radar sensor coverage through a modern dark-themed geospatial interface.
 
 ### Key Highlights
-- **Real-Time ADS-B & AirLabs Telemetry**: Integrates live flight vectors via an asynchronous FastAPI backend service with in-memory caching and disk-backed quota protection.
-- **High-Frequency Motion Smoothing (~20 Hz)**: Client-side mathematical interpolation calculates dynamic heading, pitch, and speed adjustments between telemetry updates using haversine math.
-- **100% Token-Free Basemaps**: Fully functional out of the box with zero external API key requirements.
-- **Rich Tactical Drawing & Geospatial Utilities**: Comprehensive set of measuring, drawing, coordinate navigation, and map capture tools.
-- **Optimized for Scale**: Virtualized fleet directories and dual-channel React state subscriptions guarantee smooth 60 FPS performance regardless of fleet size.
+- **Real-Time AirLabs Telemetry via FastAPI Backend**: Streams live flight vectors with scheduled global caching and quota-safe fallbacks.
+- **High-Frequency Motion Smoothing (~20 Hz)**: Client-side interpolation calculates smooth heading, pitch, and position updates between telemetry refreshes.
+- **Bilingual (English / Persian) & Full RTL Support**: Seamless language switching with `i18next`, `stylis-plugin-rtl`, and the bundled `Vazirmatn` font.
+- **Progressive Web App (PWA)**: Installable on desktop and mobile with offline caching, runtime asset caching, install prompts, and app shortcuts.
+- **Accounts & Authentication**: Email/password login & registration plus Google OAuth2 sign-in with JWT sessions unlocking advanced features.
+- **Token-Free Basemaps & Reverse Proxy**: Built-in `/map-proxy/*` routes for Carto and Esri alongside direct domestic `tiles.raah.ir` (Balad) tiles.
+- **Optimized for Scale**: Virtualized fleet directories, manual vendor chunk splitting, and dual-channel React state subscriptions keep the UI smooth at 60 FPS.
 
 ---
 
 ## Features
 
 ### 🗺️ Map & Visualization Engine
-- **4 Token-Free Basemap Styles**:
+- **4 Basemap Styles**:
   - **Balad** (default vector style via `tiles.raah.ir`)
   - **Streets** (Carto Voyager vector basemap)
   - **Dark** (Carto Dark Matter vector basemap)
-  - **Satellite** (High-resolution global satellite imagery)
+  - **Satellite** (High-resolution satellite imagery via `/styles/satellite.json`)
+- **3D Globe Projection** *(authenticated)*: Toggle between flat 2D Mercator map and interactive 3D globe view.
 - **deck.gl 9 WebGL Layering**:
   - High-performance `IconLayer`, `PathLayer`, `ScatterplotLayer`, and `TextLayer`
-  - Rotated aircraft sprite atlas dynamically mapped to ICAO aircraft categories/types
-  - Ground airports with runway data and elevation indicators
-  - Ground radar & ADS-B stations with frequency and operational status
+  - Rotated aircraft sprite atlas dynamically mapped to ICAO aircraft types
+  - Airports and ground radar / ADS-B stations with contextual detail popups
 - **Interactive Map Controls**:
-  - Fly-home (Iran airspace) & Middle East viewpoint presets (desktop & mobile responsive bounds)
-  - Zoom in/out, pitch/compass reset, and fullscreen toggling
-  - IP-based geolocation (`LocateUser`)
-  - Rectangular box-zoom selection
-  - Flat 2D view enforcer (locks camera pitch and roll for tactical precision)
-- **Flight Tracks**: Interactive trajectory tracing showing historical and projected flight paths.
-- **Entity Popups**: Contextual modals detailing callsign, altitude (ft), ground speed (kts), heading (°), vertical rate, origin/destination, and hardware sensors.
-- **Viewport Aircraft Badge**: Real-time counter of aircraft currently visible in the active viewport.
-- **Coordinate Display**: Real-time cursor coordinates in Decimal Degrees (Lat/Lon) with click-to-copy pick mode.
+  - Fly-home (Iran airspace) & Middle East viewpoint presets
+  - Zoom in/out, pitch/compass reset, fullscreen toggle, and geolocation (`LocateUser`)
+  - Rectangular box-zoom selection & flat 2D view lock
+- **Flight Tracks & Layers Panels**: Toggle visibility of layers, search entities, and trace historical/projected trajectories.
+- **Live Status UI**: Viewport aircraft counter badge and cursor coordinates in Decimal Degrees (Lat/Lon) with click-to-copy mode.
+
+### 🔍 Filtering & Spatial Search *(authenticated)*
+- **Advanced Filter Panel**: Filter aircraft by airline, aircraft type, origin, destination, country, squawk, altitude range, speed range, and airborne/ground status.
+- **Spatial Filtering**: Filter visible aircraft directly inside drawn map shapes via `SpatialFilterContext`.
 
 ### ✏️ Drawing Tools
 
@@ -85,47 +89,33 @@ Real-time telemetry streaming, high-frequency flight interpolation, rich tactica
 | **Image Overlay** | Georeferenced JPG/PNG map projection with scale, rotation, and opacity adjustments |
 | **Capture Area** | Drag-select any map region and export a high-resolution PNG snapshot |
 
-### ✈️ Fleet Management Pages
-- **Fleet Directory (`/airplane`)**:
-  - Virtualized grid powered by `@tanstack/react-virtual` for fast rendering
-  - Real-time global telemetry summary header (Total Airborne, Ground Count, Top Airlines)
-  - Full-text search by callsign, ICAO24, airline, or aircraft model
-  - Sorting by altitude, speed, and heading
-- **Aircraft Detail (`/airplane/:id`)**:
-  - Live sensor telemetry (barometric altitude, ground speed, squawk, vertical speed, heading)
-  - Flight route origins, destinations, and waypoints
-  - One-click **"View on Map"** shortcut focusing directly on the aircraft
+### ✈️ Fleet Management & Auth Pages
+- **Fleet Directory (`/airplane`)**: Virtualized grid powered by `@tanstack/react-virtual`, live telemetry summary header, full-text search, and sorting.
+- **Aircraft Detail (`/airplane/:id`)**: Live sensor telemetry (altitude, ground speed, squawk, vertical rate, heading), route details, and one-click **View on Map**.
+- **Authentication (`/auth`)**: Sign in, create an account, or continue with Google OAuth2.
 
 ### ⚙️ Customizable Settings
-- Basemap style switcher
-- Airplane icon size scaling (16px to 64px)
-- Aircraft altitude label toggle on the map
-- Tooltip & label performance toggles
+- Basemap style switcher & language toggle (`EN` / `FA`)
+- Airplane icon size scaling
+- Aircraft altitude label & tooltip toggles
+- Settings persisted automatically via `redux-persist`
 
 ---
 
 ## Tech Stack
 
-### Frontend
 - **Framework & Language**: [React 19](https://react.dev/) + [TypeScript 5](https://www.typescriptlang.org/)
-- **Build System**: [Vite 5](https://vitejs.dev/)
+- **Build System & PWA**: [Vite 5](https://vitejs.dev/) + [vite-plugin-pwa](https://vite-pwa-org.netlify.app/)
 - **Mapping Engine**: [MapLibre GL JS 5](https://maplibre.org/) via [react-map-gl/maplibre 8](https://visgl.github.io/react-map-gl/)
 - **Geospatial Visualization**: [deck.gl 9](https://deck.gl/)
-- **UI Components & Styling**: [Material UI 7](https://mui.com/) + [Emotion](https://emotion.sh/)
-- **State Management**: [Redux Toolkit](https://redux-toolkit.js.org/) + React Context
-- **Data Fetching & Cache**: [TanStack React Query 5](https://tanstack.com/query/latest)
+- **UI & Styling**: [Material UI 7](https://mui.com/), [Emotion](https://emotion.sh/), [stylis-plugin-rtl](https://github.com/styled-components/stylis-plugin-rtl), [Vazirmatn](https://github.com/rastikerdar/vazirmatn)
+- **State & Persistence**: [Redux Toolkit](https://redux-toolkit.js.org/) + `redux-persist` + React Context
+- **Data Fetching & Caching**: [TanStack React Query 5](https://tanstack.com/query/latest)
 - **Virtualization**: [TanStack Virtual 3](https://tanstack.com/virtual/latest)
+- **Internationalization**: [i18next](https://www.i18next.com/) + `react-i18next`
 - **Routing**: [React Router 7](https://reactrouter.com/)
 - **Notifications**: [Sonner](https://sonner.emilkowal.ski/)
 - **Asset Generation**: [Resvg](https://github.com/RazrFalcon/resvg-js) + [Sharp](https://sharp.pixelplumbing.com/)
-
-### Backend
-- **Framework**: [FastAPI](https://fastapi.tiangolo.com/) (Asynchronous Python API)
-- **ASGI Server**: [Uvicorn](https://www.uvicorn.org/)
-- **Data Providers**: AirLabs API & OpenSky Network REST API
-- **Caching & Resilience**: In-memory TTL caching with disk snapshot fallback
-- **Real-Time Streaming**: Native WebSockets
-- **Documentation**: Swagger UI & ReDoc
 
 ---
 
@@ -134,11 +124,8 @@ Real-time telemetry streaming, high-frequency flight interpolation, rich tactica
 ### Prerequisites
 - **Node.js**: v18.0+ (v20+ recommended)
 - **npm** or **yarn**
-- **Python**: 3.10+ (for backend development)
 
----
-
-### Frontend Setup
+### Installation & Setup
 
 1. **Clone the repository:**
    ```bash
@@ -153,17 +140,24 @@ Real-time telemetry streaming, high-frequency flight interpolation, rich tactica
    yarn install
    ```
 
-3. **Configure environment:**
+3. **Configure environment variables:**
    ```bash
    cp .env.example .env
    ```
-   *(Optional)* Configure custom API URLs:
+   Key variables:
    ```env
+   # Optional: Mapbox access token (Balad, Streets, Dark, Satellite work without it)
+   VITE_MAPBOX_TOKEN=
+
+   # Backend API and WebSocket URLs
    VITE_API_BASE_URL=/api/v1
-   VITE_WS_BASE_URL=wss://asemanyar-backend.onrender.com/api/v1/ws/live
+   VITE_WS_BASE_URL=ws://localhost:8000/api/v1/ws/live
+
+   # Optional: Override Vite dev proxy backend target (defaults to production Render backend)
+   VITE_BACKEND_TARGET=http://localhost:8000
    ```
 
-4. **Start development server:**
+4. **Start the development server:**
    ```bash
    npm run dev
    ```
@@ -171,66 +165,38 @@ Real-time telemetry streaming, high-frequency flight interpolation, rich tactica
 
 ---
 
-### Backend Setup (Optional for Local API Development)
-
-1. **Navigate to the backend directory:**
-   ```bash
-   cd backend
-   ```
-
-2. **Create a virtual environment & install dependencies:**
-   ```bash
-   python -m venv .venv
-   source .venv/bin/activate  # On Windows: .venv\Scripts\activate
-   pip install -r requirements.txt
-   ```
-
-3. **Configure environment variables:**
-   ```bash
-   cp .env.example .env
-   ```
-   Provide your `AIRLABS_API_KEY` (or leave empty to use built-in cache/sample fallback data).
-
-4. **Run the backend server:**
-   ```bash
-   python run.py
-   # or
-   uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
-   ```
-
-   Interactive docs will be available at:
-   - **Swagger UI**: `http://localhost:8000/docs`
-   - **ReDoc**: `http://localhost:8000/redoc`
-
----
-
 ## Available Scripts
 
 | Command | Description |
 |---------|-------------|
-| `npm run dev` | Starts the Vite dev server with proxy to backend |
-| `npm run build` | Compiles TypeScript and builds production bundle into `dist/` |
+| `npm run dev` | Starts the Vite dev server with API & map tile proxies |
+| `npm run build` | Builds the production bundle and PWA service worker into `dist/` |
 | `npm run preview` | Serves the production build locally |
 | `npm run lint` | Runs ESLint across the codebase |
-| `npm run build:aircraft-icons` | Generates aircraft sprite atlas from SVG sources using Sharp & Resvg |
+| `npm run build:aircraft-icons` | Generates the aircraft sprite atlas from SVG sources using Sharp & Resvg |
+| `npm run build:pwa-icons` | Generates PWA icons into `public/pwa/` |
 
 ---
 
-## Backend API Endpoints
+## Backend API Integration
+
+This frontend connects to the separate **Asemanyar Backend** (`FastAPI`) repository. Core endpoints consumed:
 
 | Method | Endpoint | Description |
-|---|---|---|
-| `GET` | `/health` | Health check & cache status |
-| `GET` | `/api/v1/aircraft` | Enriched live aircraft with filters (bbox, search, airline, altitude) |
-| `GET` | `/api/v1/aircraft/{id}` | Telemetry, position, and sensor details for a single aircraft |
-| `GET` | `/api/v1/aircraft/{id}/track` | Trajectory waypoints for a specific aircraft |
-| `GET` | `/api/v1/airports` | Iran and regional airport database |
-| `GET` | `/api/v1/airports/{code}` | Airport details by ICAO/IATA code |
-| `GET` | `/api/v1/antennas` | Radar & ADS-B ground stations |
-| `GET` | `/api/v1/stats` | Airspace metrics (airborne count, ground count, active airlines) |
-| `WS`  | `/api/v1/ws/live` | WebSocket real-time live flight streaming |
-
-> **Postman Collection**: A pre-configured collection is available at [`backend/asemanha_postman_collection.json`](file:///d:/web%20project/closed%20project/asemenaha/ase/backend/asemanha_postman_collection.json).
+|--------|----------|-------------|
+| `GET` | `/health` | Health check & cache/quota status |
+| `POST` | `/api/v1/auth/register` | Register a new user account |
+| `POST` | `/api/v1/auth/login` | Sign in with email & password |
+| `GET` | `/api/v1/auth/me` | Get current authenticated user |
+| `GET` | `/api/v1/auth/google/login` | Start Google OAuth2 sign-in flow |
+| `GET` | `/api/v1/aircraft` | Live aircraft list with filters (bbox, search, airline, type, altitude, speed, etc.) |
+| `GET` | `/api/v1/aircraft/{id}` | Full telemetry & route details for one aircraft |
+| `GET` | `/api/v1/aircraft/{id}/track` | Flight trajectory waypoints |
+| `GET` | `/api/v1/aircraft/cache/status` | Cache health & 24h quota status |
+| `GET` | `/api/v1/airports` | Airport database |
+| `GET` | `/api/v1/antennas` | Ground radar & ADS-B receiver stations |
+| `GET` | `/api/v1/stats` | Airspace metrics |
+| `WS`  | `/api/v1/ws/live` | Real-time WebSocket flight stream |
 
 ---
 
@@ -238,48 +204,41 @@ Real-time telemetry streaming, high-frequency flight interpolation, rich tactica
 
 ```
 ase/
-├── backend/                      # FastAPI Python backend
-│   ├── app/
-│   │   ├── api/v1/               # API endpoints & WebSocket handlers
-│   │   ├── core/                 # Config & logging
-│   │   ├── data/                 # Airport/antenna JSON & cached flight data
-│   │   ├── models/               # Pydantic schemas
-│   │   └── services/             # AirLabs service, cache manager & sync worker
-│   ├── requirements.txt
-│   └── run.py
-├── public/                       # Static assets & map styles
-│   ├── aircraft/                 # Generated aircraft sprite atlas & icons
-│   └── styles/                   # Offline/raster tile style definitions
+├── public/                       # Static assets, logo, PWA icons, datasets & styles
+│   ├── Asemanyar-logo.png        # Brand logo
+│   ├── aircraft/                 # Generated aircraft sprite atlas & SVG sources
+│   ├── data/                     # Static aviation datasets
+│   ├── fonts/                    # Map / UI fonts
+│   ├── icons/                    # UI & map marker icons
+│   ├── images/                   # Static images
+│   ├── pwa/                      # Generated PWA app icons
+│   ├── sprites/                  # MapLibre sprites
+│   └── styles/                   # Satellite & custom map styles
 ├── scripts/
-│   └── build-aircraft-icons.mjs  # SVG sprite atlas generator
+│   ├── build-aircraft-icons.mjs  # Aircraft sprite atlas generator
+│   ├── build-world-aviation-data.py # World aviation dataset builder
+│   └── generate-pwa-icons.mjs    # PWA icon generator
 ├── src/
 │   ├── components/
 │   │   ├── layout/               # AppShell (persistent map across routes)
-│   │   ├── map/                  # MapLibre core & controls
-│   │   │   ├── AsemanhaMap.tsx   # Primary map component
-│   │   │   ├── components/
-│   │   │   │   ├── MapDrawTool/       # Marker, Line, Polygon, Circle, etc.
-│   │   │   │   ├── ExtraMapTools/     # Ruler, GoTo, Capture, Image Overlay
-│   │   │   │   ├── MapNavigator/      # Fly-home, Middle East view, Locate
-│   │   │   │   ├── MapStyleSynchronizer/
-│   │   │   │   └── CoordinateDisplay/
-│   │   │   └── context/          # MapToolContext (exclusive tool activation)
-│   │   └── utils/                # Sidebar, Accordion tool panels
+│   │   ├── map/                  # AsemanhaMap, draw/extra tools, navigator, controls
+│   │   ├── pwa/                  # PWA install banner & dialog
+│   │   └── utils/                # Sidebar & MapTools accordion panels
+│   ├── context/                  # AuthContext & PwaContext
+│   ├── hooks/                    # Query hooks, globe projection, touch detection
+│   ├── i18n/                     # i18next config, LanguageContext & en/fa locales
 │   ├── pages/
-│   │   ├── Home/                 # Main map view, Deck.gl layers, popups
-│   │   │   ├── components/
-│   │   │   │   ├── AircraftLayer/ # Motion simulation, sprites, tracks
-│   │   │   │   ├── AirportLayer/  # Airport markers & details
-│   │   │   │   ├── AntennaLayer/  # Ground radar stations
-│   │   │   │   └── LayersPanel/   # Visibility toggles & search
-│   │   ├── Aircraft/             # Fleet table & aircraft detail pages
-│   │   └── Settings/             # Configuration sidebar panel
-│   ├── services/                 # API client, flight API queries, WebSockets
-│   ├── store/                    # Redux Toolkit (settings, basemaps)
-│   ├── App.tsx                   # Providers, dark theme, route definitions
+│   │   ├── Aircraft/             # Fleet list & aircraft detail pages
+│   │   ├── Auth/                 # Login / Register / Google OAuth page
+│   │   ├── Home/                 # Live map view, layers, tracks, filter panels
+│   │   ├── Settings/             # Settings sidebar panel
+│   │   └── Shop/                 # Shop page
+│   ├── services/                 # apiClient, authApi, flightApi, queryClient, WebSocket
+│   ├── store/                    # Redux Toolkit store, settingsSlice & mapStyles
+│   ├── App.tsx                   # Providers, routing & sidebar configuration
 │   └── main.tsx                  # Application bootstrap
-├── vercel.json                   # Edge reverse-proxy configuration
-├── vite.config.ts                # Vite config & dev server proxy
+├── vercel.json                   # Deployment & reverse-proxy configuration
+├── vite.config.ts                # Vite, PWA, chunking & dev proxy config
 └── package.json
 ```
 
@@ -287,12 +246,12 @@ ase/
 
 ## Architecture Highlights
 
-1. **Persistent Map Shell**: The map container mounts once within `AppShell` and stays active across routes (`/`, `/airplane`, `/airplane/:id`). Simulation pauses in background routes to avoid costly WebGL context teardowns.
+1. **Persistent Map Shell**: The map mounts once inside `AppShell` and persists across routes (`/`, `/airplane`, `/airplane/:id`, `/auth`), avoiding expensive WebGL context teardowns.
 2. **Dual-Frequency Subscription Model**:
-   - `subscribeMotion`: Fires at ~20 Hz for smooth deck.gl aircraft position/heading interpolation without triggering React component tree re-renders.
-   - `subscribeFleet`: Fires only when aircraft membership or telemetry states change, keeping UI tables and badges performant.
-3. **Smart Quota Caching**: The backend sync worker periodically updates flight state snapshots to respect upstream API quotas, falling back seamlessly to disk cache if rate limits or offline conditions occur.
-4. **Exclusive Interactive Tools**: `MapToolContext` guarantees that only one active drawing, measuring, or selection tool claims mouse events at any given time.
+   - `subscribeMotion`: Fires at ~20 Hz for smooth deck.gl aircraft motion without triggering full React re-renders.
+   - `subscribeFleet`: Fires only when aircraft membership or telemetry states change, keeping lists and badges efficient.
+3. **Exclusive Interactive Tools**: `MapToolContext` ensures only one drawing, measuring, or selection tool captures map pointer events at a time.
+4. **Network Resilience**: Same-origin `/map-proxy/*` rewrites allow Carto and Esri map resources to load smoothly alongside direct domestic `tiles.raah.ir` requests.
 
 ---
 
