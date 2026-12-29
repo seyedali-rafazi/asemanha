@@ -4,9 +4,9 @@ import '@fontsource/vazirmatn/400.css'
 import '@fontsource/vazirmatn/500.css'
 import '@fontsource/vazirmatn/600.css'
 import '@fontsource/vazirmatn/700.css'
-import './i18n'
-import './App.css'
-import App from './App.tsx'
+import './shared/i18n/index'
+import './styles/App.css'
+import App from './app/App'
 
 ;(window as Window & { __ASE_APP_MOUNTED__?: boolean }).__ASE_APP_MOUNTED__ = true
 

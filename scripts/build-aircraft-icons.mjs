@@ -261,7 +261,7 @@ async function main() {
 
   // Compact mapping for the app (Deck.gl iconMapping)
   fs.writeFileSync(
-    path.join(root, "src/pages/Home/components/AircraftLayer/icon/aircraftIconMapping.json"),
+    path.join(root, "src/features/flights/data/aircraftIconMapping.json"),
     JSON.stringify(mapping, null, 2)
   );
 
