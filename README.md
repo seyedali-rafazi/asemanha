@@ -173,8 +173,6 @@ Real-time telemetry streaming, high-frequency flight interpolation, bilingual EN
 | `npm run build` | Builds the production bundle and PWA service worker into `dist/` |
 | `npm run preview` | Serves the production build locally |
 | `npm run lint` | Runs ESLint across the codebase |
-| `npm run build:aircraft-icons` | Generates the aircraft sprite atlas from SVG sources using Sharp & Resvg |
-| `npm run build:pwa-icons` | Generates PWA icons into `public/pwa/` |
 
 ---
 
@@ -214,10 +212,6 @@ ase/
 │   ├── pwa/                      # Generated PWA app icons
 │   ├── sprites/                  # MapLibre sprites
 │   └── styles/                   # Satellite & custom map styles
-├── scripts/
-│   ├── build-aircraft-icons.mjs  # Aircraft sprite atlas generator
-│   ├── build-world-aviation-data.py # World aviation dataset builder
-│   └── generate-pwa-icons.mjs    # PWA icon generator
 ├── src/
 │   ├── components/
 │   │   ├── layout/               # AppShell (persistent map across routes)
